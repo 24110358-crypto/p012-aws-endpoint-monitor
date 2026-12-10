@@ -1,9 +1,10 @@
+#!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PARAM="/p012/epmon/endpoints-config"
-PROJECT_TAG="${PROJECT_TAG:-p012-aws-endpoint-monitor}"
-OWNER_TAG="${OWNER_TAG:?Hãy đặt OWNER_TAG, ví dụ: export OWNER_TAG=phanthithuytrinh}"
+PROJECT_TAG="${PROJECT_TAG:-P012-EndpointMonitor}"
+OWNER_TAG="${OWNER_TAG:-24110358-24110328}"
 CONFIG="config/endpoints-config.json"
 
 [ -f "$CONFIG" ] || { echo "Thiếu $CONFIG (sao chép từ file .example.json)"; exit 1; }
