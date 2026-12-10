@@ -1,0 +1,409 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  p012 AWS Endpoint Monitor - Uptime monitoring & Status Page (Serverless, AWS Academy Learner Lab).
+  Mot template dung cho 2 Region: StackRole=primary (us-east-1, day du) va StackRole=secondary (us-west-2, chi checker).
+  Moi Lambda dung LabRole co san - KHONG tao IAM Role.
+
+Parameters:
+  StackRole:
+    Type: String
+    AllowedValues: [primary, secondary]
+    Description: primary = us-east-1 (he thong chinh), secondary = us-west-2 (checker thu hai)
+  PrimaryRegion:
+    Type: String
+    Default: us-east-1
+  SecondaryRegion:
+    Type: String
+    Default: us-west-2
+  AlertEmail:
+    Type: String
+    Description: Email nhan canh bao (thanh vien 1)
+  AlertEmail2:
+    Type: String
+    Default: ""
+    Description: Email thanh vien 2 (de trong neu khong co)
+  EndpointName:
+    Type: String
+    Default: target-site
+    Description: Phai trung voi truong "name" trong SSM /p012/epmon/endpoints-config
+  LatencyThresholdMs:
+    Type: Number
+    Default: 1000
+  ScheduleMinutes:
+    Type: Number
+    Default: 5
+    AllowedValues: [1, 5]
+    Description: Tan suat kiem tra (1 khi demo/test, 5 khi chay binh thuong)
+  SsmParamName:
+    Type: String
+    Default: /p012/epmon/endpoints-config
+
+Conditions:
+  IsPrimary: !Equals [!Ref StackRole, primary]
+  IsSecondary: !Equals [!Ref StackRole, secondary]
+  HasEmail2: !Not [!Equals [!Ref AlertEmail2, ""]]
+  IsOneMinute: !Equals [!Ref ScheduleMinutes, "1"]
+
+Resources:
+  # ---------------------------------------------------------------- Checker (ca 2 Region)
+  CheckerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: p012-epmon-checker
+      Description: p012 - doc SSM, goi HTTP GET endpoint, day metric Up/LatencyMs
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 30
+      MemorySize: 128
+      Code: ../src/checker/
+      Environment:
+        Variables:
+          SSM_PARAM: !Ref SsmParamName
+          CHECKER_REGION: !Ref AWS::Region
+
+  CheckerSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: p012-epmon-checker-schedule
+      Description: p012 - goi checker dinh ky
+      ScheduleExpression: !If [IsOneMinute, "rate(1 minute)", "rate(5 minutes)"]
+      State: ENABLED
+      Targets:
+        - Id: checker
+          Arn: !GetAtt CheckerFunction.Arn
+
+  CheckerSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref CheckerFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt CheckerSchedule.Arn
+
+  # ---------------------------------------------------------------- SNS (ca 2 Region)
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: p012-epmon-alerts
+      DisplayName: p012 Endpoint Monitor
+
+  EmailSubscription1:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  EmailSubscription2:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail2
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail2
+
+  # Topic -> Lambda ghi su co (Lambda luon nam o PrimaryRegion)
+  RecorderSubscriptionPrimary:
+    Type: AWS::SNS::Subscription
+    Condition: IsPrimary
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: lambda
+      Endpoint: !GetAtt RecorderFunction.Arn
+
+  # Cross-region: topic us-west-2 -> Lambda us-east-1
+  RecorderSubscriptionSecondary:
+    Type: AWS::SNS::Subscription
+    Condition: IsSecondary
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: lambda
+      Endpoint: !Sub arn:${AWS::Partition}:lambda:${PrimaryRegion}:${AWS::AccountId}:function:p012-epmon-incident-recorder
+
+  # ---------------------------------------------------------------- Alarm (ca 2 Region)
+  DownAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub p012-epmon-down-${EndpointName}-${AWS::Region}
+      AlarmDescription: !Sub "${EndpointName} khong phan hoi (Up < 1) 2 chu ky lien tiep, kiem tra tu ${AWS::Region}"
+      Namespace: UptimeMonitor
+      MetricName: Up
+      Dimensions:
+        - { Name: Endpoint, Value: !Ref EndpointName }
+        - { Name: CheckerRegion, Value: !Ref AWS::Region }
+      Statistic: Average
+      Period: !If [IsOneMinute, 60, 300]
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  SlowAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub p012-epmon-slow-${EndpointName}-${AWS::Region}
+      AlarmDescription: !Sub "${EndpointName} co do tre > ${LatencyThresholdMs} ms 2 chu ky lien tiep (${AWS::Region})"
+      Namespace: UptimeMonitor
+      MetricName: LatencyMs
+      Dimensions:
+        - { Name: Endpoint, Value: !Ref EndpointName }
+        - { Name: CheckerRegion, Value: !Ref AWS::Region }
+      Statistic: Average
+      Period: !If [IsOneMinute, 60, 300]
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: !Ref LatencyThresholdMs
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  CheckerErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub p012-epmon-lambda-errors-${AWS::Region}
+      AlarmDescription: Lambda checker bi loi (khong doc duoc SSM / khong day duoc metric)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - { Name: FunctionName, Value: !Ref CheckerFunction }
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  # ---------------------------------------------------------------- Website cua nhom (chi primary)
+  TargetSiteFunction:
+    Type: AWS::Lambda::Function
+    Condition: IsPrimary
+    Properties:
+      FunctionName: p012-epmon-target-site
+      Description: p012 - website muc tieu duoc giam sat (MODE=ok|down|slow|down-<region>)
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 10
+      MemorySize: 128
+      Code: ../src/target-site/
+      Environment:
+        Variables:
+          MODE: ok
+          SLOW_MS: "1500"
+
+  TargetSiteUrl:
+    Type: AWS::Lambda::Url
+    Condition: IsPrimary
+    Properties:
+      TargetFunctionArn: !GetAtt TargetSiteFunction.Arn
+      AuthType: NONE
+
+  # Tu 10/2025, Function URL cong khai can CA HAI quyen: InvokeFunctionUrl va InvokeFunction
+  TargetSiteUrlPermission:
+    Type: AWS::Lambda::Permission
+    Condition: IsPrimary
+    Properties:
+      FunctionName: !Ref TargetSiteFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  TargetSiteInvokePermission:
+    Type: AWS::Lambda::Permission
+    Condition: IsPrimary
+    Properties:
+      FunctionName: !Ref TargetSiteFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  # ---------------------------------------------------------------- Lich su su co (chi primary)
+  IncidentTable:
+    Type: AWS::DynamoDB::Table
+    Condition: IsPrimary
+    Properties:
+      TableName: p012-epmon-incident-history
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: endpoint, AttributeType: S }
+        - { AttributeName: startedAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: endpoint, KeyType: HASH }
+        - { AttributeName: startedAt, KeyType: RANGE }
+
+  RecorderFunction:
+    Type: AWS::Lambda::Function
+    Condition: IsPrimary
+    Properties:
+      FunctionName: p012-epmon-incident-recorder
+      Description: p012 - nhan SNS tu Alarm 2 Region, ghi lich su su co vao DynamoDB
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 15
+      MemorySize: 128
+      Code: ../src/incident-recorder/
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref IncidentTable
+
+  # SNS cua PrimaryRegion goi Lambda
+  RecorderPermissionPrimary:
+    Type: AWS::Lambda::Permission
+    Condition: IsPrimary
+    Properties:
+      FunctionName: !Ref RecorderFunction
+      Action: lambda:InvokeFunction
+      Principal: sns.amazonaws.com
+      SourceArn: !Ref AlertsTopic
+
+  # SNS cua SecondaryRegion (cross-region) goi Lambda
+  RecorderPermissionSecondary:
+    Type: AWS::Lambda::Permission
+    Condition: IsPrimary
+    Properties:
+      FunctionName: !Ref RecorderFunction
+      Action: lambda:InvokeFunction
+      Principal: sns.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:sns:${SecondaryRegion}:${AWS::AccountId}:p012-epmon-alerts
+
+  # ---------------------------------------------------------------- Status Page (chi primary)
+  StatusBucket:
+    Type: AWS::S3::Bucket
+    Condition: IsPrimary
+    Properties:
+      BucketName: !Sub p012-status-page-${AWS::AccountId}
+      WebsiteConfiguration:
+        IndexDocument: index.html
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: false
+        RestrictPublicBuckets: false
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+
+  StatusBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: IsPrimary
+    Properties:
+      Bucket: !Ref StatusBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: PublicReadStatusPageOnly
+            Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource:
+              - !Sub ${StatusBucket.Arn}/index.html
+              - !Sub ${StatusBucket.Arn}/status.json
+
+  StatusUpdaterFunction:
+    Type: AWS::Lambda::Function
+    Condition: IsPrimary
+    Properties:
+      FunctionName: p012-epmon-status-updater
+      Description: p012 - doc CloudWatch 2 Region + DynamoDB, ghi status.json len S3
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 30
+      MemorySize: 128
+      Code: ../src/status-updater/
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref StatusBucket
+          TABLE_NAME: !Ref IncidentTable
+          SSM_PARAM: !Ref SsmParamName
+          REGIONS: !Sub ${PrimaryRegion},${SecondaryRegion}
+
+  StatusUpdaterSchedule:
+    Type: AWS::Events::Rule
+    Condition: IsPrimary
+    Properties:
+      Name: p012-epmon-status-schedule
+      Description: p012 - cap nhat status.json dinh ky
+      ScheduleExpression: !If [IsOneMinute, "rate(1 minute)", "rate(5 minutes)"]
+      State: ENABLED
+      Targets:
+        - Id: status-updater
+          Arn: !GetAtt StatusUpdaterFunction.Arn
+
+  StatusUpdaterSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Condition: IsPrimary
+    Properties:
+      FunctionName: !Ref StatusUpdaterFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt StatusUpdaterSchedule.Arn
+
+  # ---------------------------------------------------------------- Dashboard 2 Region (chi primary)
+  MonitorDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Condition: IsPrimary
+    Properties:
+      DashboardName: p012-epmon-dashboard
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {"type": "metric", "x": 0, "y": 0, "width": 12, "height": 6,
+             "properties": {"title": "Up (1 = song) - ${EndpointName}", "view": "timeSeries", "stat": "Average", "period": 60,
+               "region": "${PrimaryRegion}", "yAxis": {"left": {"min": 0, "max": 1}},
+               "metrics": [
+                 ["UptimeMonitor", "Up", "Endpoint", "${EndpointName}", "CheckerRegion", "${PrimaryRegion}", {"region": "${PrimaryRegion}", "label": "${PrimaryRegion}"}],
+                 ["UptimeMonitor", "Up", "Endpoint", "${EndpointName}", "CheckerRegion", "${SecondaryRegion}", {"region": "${SecondaryRegion}", "label": "${SecondaryRegion}"}]
+               ]}},
+            {"type": "metric", "x": 12, "y": 0, "width": 12, "height": 6,
+             "properties": {"title": "LatencyMs - ${EndpointName}", "view": "timeSeries", "stat": "Average", "period": 60,
+               "region": "${PrimaryRegion}",
+               "annotations": {"horizontal": [{"label": "Nguong", "value": ${LatencyThresholdMs}}]},
+               "metrics": [
+                 ["UptimeMonitor", "LatencyMs", "Endpoint", "${EndpointName}", "CheckerRegion", "${PrimaryRegion}", {"region": "${PrimaryRegion}", "label": "${PrimaryRegion}"}],
+                 ["UptimeMonitor", "LatencyMs", "Endpoint", "${EndpointName}", "CheckerRegion", "${SecondaryRegion}", {"region": "${SecondaryRegion}", "label": "${SecondaryRegion}"}]
+               ]}},
+            {"type": "metric", "x": 0, "y": 6, "width": 12, "height": 6,
+             "properties": {"title": "Lambda checker Errors", "view": "timeSeries", "stat": "Sum", "period": 300,
+               "region": "${PrimaryRegion}",
+               "metrics": [
+                 ["AWS/Lambda", "Errors", "FunctionName", "p012-epmon-checker", {"region": "${PrimaryRegion}", "label": "${PrimaryRegion}"}],
+                 ["AWS/Lambda", "Errors", "FunctionName", "p012-epmon-checker", {"region": "${SecondaryRegion}", "label": "${SecondaryRegion}"}]
+               ]}},
+            {"type": "alarm", "x": 12, "y": 6, "width": 12, "height": 6,
+             "properties": {"title": "Alarm ${PrimaryRegion}",
+               "alarms": [
+                 "arn:${AWS::Partition}:cloudwatch:${PrimaryRegion}:${AWS::AccountId}:alarm:p012-epmon-down-${EndpointName}-${PrimaryRegion}",
+                 "arn:${AWS::Partition}:cloudwatch:${PrimaryRegion}:${AWS::AccountId}:alarm:p012-epmon-slow-${EndpointName}-${PrimaryRegion}",
+                 "arn:${AWS::Partition}:cloudwatch:${PrimaryRegion}:${AWS::AccountId}:alarm:p012-epmon-lambda-errors-${PrimaryRegion}"
+               ]}}
+          ]
+        }
+
+Outputs:
+  CheckerFunctionArn:
+    Value: !GetAtt CheckerFunction.Arn
+  AlertsTopicArn:
+    Value: !Ref AlertsTopic
+  TargetSiteUrl:
+    Condition: IsPrimary
+    Description: URL website cua nhom - dien vao config/endpoints-config.json
+    Value: !GetAtt TargetSiteUrl.FunctionUrl
+  StatusBucketName:
+    Condition: IsPrimary
+    Value: !Ref StatusBucket
+  StatusPageUrl:
+    Condition: IsPrimary
+    Description: Mo link nay de xem Status Page
+    Value: !GetAtt StatusBucket.WebsiteURL
+  DashboardUrl:
+    Condition: IsPrimary
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=p012-epmon-dashboard

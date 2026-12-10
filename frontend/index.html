@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>p012 – Status Page</title>
+<style>
+  :root { --ok:#1a7f37; --warn:#b26a00; --bad:#c62828; --unk:#6b7280; --bg:#f6f7f9; --card:#fff; --text:#1f2328; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { color: var(--unk); margin: 0 0 20px; font-size: .9rem; }
+  .banner { border-radius: 10px; padding: 18px 20px; color:#fff; font-size: 1.15rem; font-weight: 600; margin-bottom: 20px; }
+  .card { background: var(--card); border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card h2 { font-size: 1.05rem; margin: 0 0 4px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .url { color: var(--unk); font-size: .85rem; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .92rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #eee; }
+  th { color: var(--unk); font-weight: 500; }
+  .pill { display:inline-block; padding: 2px 10px; border-radius: 999px; color:#fff; font-size: .8rem; font-weight:600; }
+  .muted { color: var(--unk); }
+  footer { color: var(--unk); font-size: .8rem; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>p012 – Website Status</h1>
+  <p class="sub">Giám sát từ 2 Region AWS (us-east-1, us-west-2) · cập nhật mỗi 5 phút · <span id="updated">đang tải…</span></p>
+
+  <div id="banner" class="banner" style="background:var(--unk)">Đang tải trạng thái…</div>
+  <div id="endpoints"></div>
+
+  <div class="card">
+    <h2>Sự cố gần đây</h2>
+    <table>
+      <thead><tr><th>Bắt đầu</th><th>Endpoint</th><th>Loại</th><th>Region</th><th>Trạng thái</th><th>Thời lượng</th></tr></thead>
+      <tbody id="incidents"><tr><td colspan="6" class="muted">Đang tải…</td></tr></tbody>
+    </table>
+  </div>
+
+  <footer>Đồ án Cloud Computing · Phan Thị Thúy Trinh &amp; Lê Thị Thu Thảo · Serverless trên AWS Learner Lab</footer>
+</main>
+
+<script>
+const LABEL = {
+  operational:    ["Tất cả hệ thống hoạt động bình thường", "var(--ok)"],
+  degraded:       ["Hiệu năng giảm (độ trễ cao)",            "var(--warn)"],
+  partial_outage: ["Gián đoạn một phần",                      "var(--warn)"],
+  major_outage:   ["Gián đoạn nghiêm trọng",                  "var(--bad)"],
+  unknown:        ["Chưa có dữ liệu",                         "var(--unk)"]
+};
+const REGION_STATE = { up: ["Up","var(--ok)"], slow: ["Chậm","var(--warn)"], down: ["Down","var(--bad)"], no_data: ["Không có dữ liệu","var(--unk)"] };
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const pill = ([text, color]) => `<span class="pill" style="background:${color}">${esc(text)}</span>`;
+const fmtTime = iso => iso ? new Date(iso).toLocaleString("vi-VN") : "—";
+const fmtDur = s => s == null ? "—" : (s < 60 ? `${s} giây` : `${Math.round(s / 60)} phút`);
+
+function render(data) {
+  const [text, color] = LABEL[data.overall] || LABEL.unknown;
+  const banner = document.getElementById("banner");
+  banner.textContent = text;
+  banner.style.background = color;
+  document.getElementById("updated").textContent = "cập nhật lúc " + fmtTime(data.generatedAt);
+
+  document.getElementById("endpoints").innerHTML = (data.endpoints || []).map(ep => `
+    <div class="card">
+      <h2><span>${esc(ep.name)}</span>${pill(LABEL[ep.status] || LABEL.unknown)}</h2>
+      <div class="url">${esc(ep.url)}</div>
+      <table>
+        <thead><tr><th>Region</th><th>Trạng thái</th><th>Độ trễ</th><th>Lần kiểm tra cuối</th></tr></thead>
+        <tbody>${ep.regions.map(r => `
+          <tr><td>${esc(r.region)}</td><td>${pill(REGION_STATE[r.state] || REGION_STATE.no_data)}</td>
+              <td>${r.latencyMs == null ? "—" : esc(r.latencyMs) + " ms"}</td><td>${fmtTime(r.lastCheck)}</td></tr>`).join("")}
+        </tbody>
+      </table>
+    </div>`).join("");
+
+  const inc = data.incidents || [];
+  document.getElementById("incidents").innerHTML = inc.length ? inc.map(i => `
+    <tr><td>${fmtTime(i.startedAt)}</td><td>${esc(i.endpoint)}</td><td>${esc(i.type)}</td><td>${esc(i.checkerRegion)}</td>
+        <td>${i.status === "OPEN" ? pill(["Đang xảy ra","var(--bad)"]) : pill(["Đã khắc phục","var(--ok)"])}</td>
+        <td>${fmtDur(i.durationSec)}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="muted">Không có sự cố nào được ghi nhận.</td></tr>`;
+}
+
+async function load() {
+  try {
+    const res = await fetch("status.json?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    render(await res.json());
+  } catch (e) {
+    const banner = document.getElementById("banner");
+    banner.textContent = "Không tải được status.json (" + e.message + ")";
+    banner.style.background = "var(--unk)";
+  }
+}
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
