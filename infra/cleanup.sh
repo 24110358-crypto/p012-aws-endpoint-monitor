@@ -1,7 +1,3 @@
-#!/usr/bin/env bash
-# Dọn dẹp TOÀN BỘ tài nguyên p012 ở 2 Region (chạy cuối mỗi buổi / sau khi nộp bài).
-#   bash infra/cleanup.sh          # hỏi xác nhận
-#   bash infra/cleanup.sh --yes    # không hỏi
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 

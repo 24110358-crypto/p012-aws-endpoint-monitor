@@ -1,9 +1,3 @@
-#!/usr/bin/env bash
-# Tuần 1 – Trinh: kiểm tra ARN LabRole và tạo SSM Parameter cấu hình endpoint ở 2 Region.
-# Chạy trong AWS CloudShell, từ thư mục gốc của repo:   bash scripts/w1-setup-labrole-ssm.sh
-#
-# Trước khi chạy: sao chép config/endpoints-config.example.json -> config/endpoints-config.json
-# và thay REPLACE_ME_WITH_FUNCTION_URL bằng URL thật của website của nhóm (KHÔNG chứa bí mật).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
