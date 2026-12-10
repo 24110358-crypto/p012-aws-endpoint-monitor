@@ -1,0 +1,10 @@
+{
+  "endpoints": [
+    {
+      "name": "target-site",
+      "url": "REPLACE_ME_WITH_FUNCTION_URL",
+      "timeoutSec": 5,
+      "latencyThresholdMs": 1000
+    }
+  ]
+}
