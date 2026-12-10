@@ -4,7 +4,7 @@
 - **Student:** Phan Thị Thúy Trinh – `24110358`
 - **Project:** p012 – Website Uptime Monitoring and Status Page (Serverless)
 - **Repo:** `p012-aws-endpoint-monitor`
-- **AWS Learner Lab Account:** `<12 chữ số Account ID>` (Region: `us-east-1`, `us-west-2`)
+- **AWS Learner Lab Account:** `787188742486` (Region: `us-east-1`, `us-west-2`)
 - **Vai trò chính:** Nghiên cứu dịch vụ, thiết kế luồng kiểm tra 2 Region, dựng nền tảng (Git, LabRole, SSM Parameter Store)
 
 | Thành viên | Công việc thực hiện | Giờ | Dịch vụ / Tài nguyên AWS chuẩn | Minh chứng & Git (Evidence) |
