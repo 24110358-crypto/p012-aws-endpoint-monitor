@@ -16,7 +16,7 @@ CONFIG="config/endpoints-config.json"
 if grep -q "REPLACE_ME" "$CONFIG"; then echo "Còn REPLACE_ME trong $CONFIG – hãy điền URL thật"; exit 1; fi
 python3 -c "import json,sys; json.load(open('$CONFIG'))" || { echo "$CONFIG không phải JSON hợp lệ"; exit 1; }
 
-echo "== Thông tin tài khoản (chụp ảnh đoạn này) =="
+echo "== Thông tin tài khoản =="
 aws sts get-caller-identity --no-cli-pager
 date -u +"UTC now: %FT%TZ"
 echo "LabRole ARN: $(aws iam get-role --role-name LabRole --query 'Role.Arn' --output text)"
@@ -40,4 +40,4 @@ for REGION in us-east-1 us-west-2; do
   aws ssm list-tags-for-resource --region "$REGION" --resource-type Parameter --resource-id "$PARAM" \
     --query 'TagList' --output table
 done
-echo; echo "Xong. Chụp ảnh từng Region (thấy Account ID, Region, giờ) vào evidence/w1/."
+echo; echo "Hoàn tất cấu hình SSM Parameter ở 2 Region."

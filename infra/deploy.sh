@@ -95,7 +95,5 @@ Website của nhóm (target) : $TARGET_URL
 Status Page               : $PAGE_URL
 Dashboard                 : $(output "$PRIMARY" p012-epmon-primary DashboardUrl)
 
-VIỆC CẦN LÀM NGAY: mở hộp thư (kể cả Spam) của $ALERT_EMAIL ${ALERT_EMAIL_2:+và $ALERT_EMAIL_2}
-và bấm "Confirm subscription" cho CẢ 2 email từ us-east-1 và us-west-2 (tổng 2 thư / người).
-Chụp ảnh minh chứng vào evidence/w3/.
+Email cảnh báo: $ALERT_EMAIL ${ALERT_EMAIL_2:+, $ALERT_EMAIL_2} (cần Confirm subscription ở 2 Region)
 EOF

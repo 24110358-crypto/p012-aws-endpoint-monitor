@@ -44,4 +44,4 @@ for region in "$PRIMARY" "$SECONDARY"; do
     --tag-filters Key=Project,Values=p012-aws-endpoint-monitor \
     --query 'ResourceTagMappingList[].ResourceARN' --output text
 done
-echo "Xong. Chụp ảnh màn hình này + Cost Explorer vào evidence/cost-cleanup/."
+echo "Hoàn tất dọn dẹp tài nguyên p012."
