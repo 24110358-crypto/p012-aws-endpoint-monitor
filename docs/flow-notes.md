@@ -57,7 +57,7 @@ Không tạo IAM User/Group/Role mới. Mọi Lambda dùng `LabRole`.
 ### Kết quả kiểm tra thực tế (11/12/2026, Account `787188742486`)
 
 - **ARN của `LabRole`:** `arn:aws:iam::787188742486:role/LabRole`
-- **Trust relationships:** `<điền sau khi xem IAM>`
+- **- Trust relationships**: LabRole cho phép khoảng 50 dịch vụ AWS dùng role này, trong đó có các dịch vụ nhóm cần: `lambda.amazonaws.com`, `events.amazonaws.com`, `sns.amazonaws.com`, `ssm.amazonaws.com`, `dynamodb.amazonaws.com`, `s3.amazonaws.com`, `cloudformation.amazonaws.com`. Vậy Lambda dùng LabRole làm execution role được. **[Đã làm – Tuần 1]**
 - **Quyền `ssm:GetParameter`, `cloudwatch:PutMetricData`:** Có. Lambda checker chạy thử ở us-east-1 và us-west-2 đọc được SSM, trả về `"up": true, "status": 200`.
 - **EventBridge gọi Lambda:** Được, sau khi thêm resource-based policy cho `events.amazonaws.com`.
 - **Function URL `AuthType=NONE` trong Learner Lab:** Hoạt động, website mục tiêu trả về HTTP 200.
