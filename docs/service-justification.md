@@ -1,28 +1,21 @@
-# Giải thích lý do chọn các dịch vụ AWS
+# Lý do chọn các dịch vụ AWS
+Người viết: Phan Thị Thúy Trinh – 24110358 · Tuần 1
+Đồ án dùng 6 dịch vụ chính theo yêu cầu đề (Lambda, EventBridge, CloudWatch, SNS, DynamoDB, S3) thêm SSM Parameter Store để lưu cấu hình và CloudFormation để triển khai.
 
-- **Sinh viên thực hiện:** Phan Thị Thúy Trinh – `<MSSV>`
-- **Tuần:** 1
+## 1. Bảng tóm tắt
+| Dịch vụ | Dùng để làm gì | Vì sao chọn | Lưu ý Learner Lab |
+| --- | --- | --- | --- |
+| Lambda | Checker ở 2 Region, ghi sự cố, cập nhật Status Page | Không phải quản lý server, chạy theo lượt nên rẻ, không phải bật/tắt máy như EC2 | Dùng LabRole, tối đa 10 lượt chạy cùng lúc |
+| EventBridge | Hẹn giờ gọi Lambda mỗi 5 phút | Có sẵn lịch chạy, không cần dựng server cron | Mỗi Region 1 rule, gần như miễn phí |
+| CloudWatch | Lưu metric `EndpointUp`, `LatencyMs`, tạo Alarm, Dashboard, xem log | Có sẵn Alarm và kết nối thẳng với SNS, đặt được điều kiện "lỗi 2 lần liên tiếp" | Chỉ dùng 2 dimension để ít metric, đỡ tốn phí |
+| SNS | Gửi email cảnh báo và gọi Lambda ghi sự cố | 1 topic vừa gửi email vừa gọi Lambda được | Phải dùng loại Standard, FIFO không gửi email |
+| DynamoDB | Lưu lịch sử sự cố | Không cần quản lý database, trả tiền theo lượt đọc/ghi | Chế độ On-Demand, dữ liệu rất ít |
+| S3 | Chứa Status Page (`index.html`, `status.json`) | Rẻ, không cần web server vì trang chỉ có HTML + JS | Chỉ cho xem công khai 2 file cần thiết |
+| SSM Parameter Store | Lưu danh sách website cần kiểm tra | Đổi website không phải sửa code, tier Standard miễn phí | Chỉ lưu thông tin không bí mật |
 
----
-
-## 1. Bảng tóm tắt 7 dịch vụ (theo `architecture/architecture-diagram.png`)
-
-| Dịch vụ AWS | Dùng để làm gì trong đồ án | Lý do chọn (so với cách khác) | Tuân thủ giới hạn Learner Lab |
-| :-- | :-- | :-- | :-- |
-| **AWS Lambda** (`checker` ở 2 Region, ghi sự cố, cập nhật status) | Gọi endpoint, đo độ trễ/mã HTTP; ghi sự cố; sinh `status.json` | Không phải quản lý máy chủ, tính tiền theo lượt chạy; không cần bật/tắt máy sau mỗi buổi như EC2 | Dùng `LabRole`; tối đa 10 lượt chạy đồng thời; Python 3.12 |
-| **Amazon EventBridge** (rule `rate(5 minutes)`) | Đặt lịch gọi `checker` và `status-updater` | Đặt lịch trực tiếp, không cần máy chủ cron | Rule ở mỗi Region, chi phí gần như bằng 0 |
-| **Amazon CloudWatch** (Custom Metrics, Alarm, Dashboard, Logs) | Lưu `Up`, `LatencyMs`; phát hiện sự cố; Dashboard; xem log Lambda | Tích hợp sẵn với Lambda và SNS; Alarm cho phép điều kiện "Down 2 lần liên tiếp" | Giữ số metric ít (2 dimension) để hạn chế chi phí |
-| **Amazon SNS** (topic `p012-epmon-alerts`) | Gửi email cảnh báo và kích hoạt Lambda ghi sự cố | Một topic gửi được cả email và Lambda | Loại **Standard** (FIFO không gửi được email) |
-| **Amazon DynamoDB** (`p012-epmon-incident-history`) | Lưu lịch sử sự cố | Không quản lý server, trả theo lượt đọc/ghi, truy vấn nhanh theo endpoint | Chế độ On-Demand, dung lượng rất nhỏ |
-| **Amazon S3** (static website) | Chứa Status Page `index.html` + `status.json` | Rẻ, không cần web server; trang chỉ cần HTML + JS | Chỉ công khai file trạng thái cần thiết |
-| **SSM Parameter Store** (`/p012/epmon/endpoints-config`) | Lưu danh sách endpoint cần giám sát (mỗi Region một bản) | Đổi/thêm endpoint không cần sửa code; Standard tier không tốn phí | Chỉ lưu cấu hình không bí mật |
-
----
-
-## 2. Giải thích thêm một số lựa chọn thiết kế chính
-
-1. **Vì sao kiểm tra từ 2 Region?** Nếu chỉ một Region báo Down thì nhiều khả năng lỗi do đường mạng, nên phân biệt được *Partial Outage* và *Major Outage*.
-2. **Vì sao dùng SSM Parameter Store thay vì ghi cứng URL trong code hoặc biến môi trường?** Tách cấu hình khỏi mã nguồn; Lambda ở mỗi Region đọc cùng một nội dung; thay đổi không cần deploy lại.
-3. **Vì sao không dùng EC2/VPC?** Đề tài Serverless không bắt buộc. Bỏ chúng giúp không phải dừng máy sau mỗi buổi và tránh chi phí nền.
-4. **Vì sao mọi Lambda dùng `LabRole`?** Learner Lab không cho tạo IAM Role mới. IaC chỉ trỏ ARN `LabRole`, không dùng `AWS::IAM::Role`.
-5. **Vì sao dùng Custom Metrics thay vì chỉ đọc log?** Metric có sẵn Alarm, Dashboard và đồ thị theo thời gian; log chỉ để gỡ lỗi.
+## 2. Một số câu hỏi khi thiết kế
+1. **Vì sao kiểm tra từ 2 Region?** Nếu chỉ 1 Region báo lỗi thì có thể do đường mạng từ Region đó, không phải website sập. Kiểm tra từ 2 nơi giúp phân biệt "lỗi một phần" (Partial Outage) với "sập hẳn" (Major Outage).
+2. **Vì sao dùng SSM mà không ghi URL thẳng vào code?** Để tách cấu hình ra khỏi code. Lambda ở 2 Region đọc cùng một nội dung, muốn đổi website thì không phải deploy lại.
+3. **Vì sao không dùng EC2?** Đề tài là Serverless. Không dùng EC2 thì không phải nhớ tắt máy sau mỗi buổi và không mất phí khi máy chạy không.
+4. **Vì sao Lambda nào cũng dùng LabRole?** Learner Lab không cho tạo IAM Role mới. File CloudFormation chỉ ghi ARN của LabRole, không tạo role.
+5. **Vì sao dùng metric mà không chỉ đọc log?** Metric có sẵn Alarm, đồ thị và Dashboard. Log chỉ dùng khi cần tìm lỗi.
