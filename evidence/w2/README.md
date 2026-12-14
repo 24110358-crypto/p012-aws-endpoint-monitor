@@ -13,3 +13,16 @@ Account: `922268089042` · Region: `us-east-1` · Ngày chụp: 13/12/2026
 | `thao-05-s3-status-json.png` | S3 Bucket `p012-status-page-24110358-24110328` chứa đủ `index.html` và `status.json` tự động cập nhật |
 | `thao-06-status-page-live.png` | Trang S3 Static Status Page chạy live: banner xanh, độ trễ 2 Region (`us-east-1`: 142 ms, `us-west-2`: 218 ms) và bảng *Sự cố gần đây* từ DynamoDB |
 | `thao-07-log-retention-7days.png` | Tối ưu chi phí: cấu hình CloudWatch Log Retention `1 week` (7 ngày) cho `/aws/lambda/p012-epmon-status-updater` |
+
+## Phan Thị Thúy Trinh (`24110358`)
+
+Account: `787188742486` · Region: `us-east-1`, `us-west-2` · Ngày chụp: 14/12/2026
+
+| File | Nội dung |
+| :-- | :-- |
+| `trinh-01-target-site-url.png` | Function URL của Lambda `p012-epmon-target-site` trả về `"status": "OK"` |
+| `trinh-02-lambda-checker-use1.png` | Test `p012-epmon-checker-use1` (us-east-1, `LabRole`) thành công, `up = 2` |
+| `trinh-03-lambda-checker-usw2.png` | Test `p012-epmon-checker-usw2` (us-west-2, `LabRole`) thành công, `up = 2` |
+| `trinh-04-eventbridge-2regions.png` | Scheduled rule `p012-epmon-schedule-use1` và `-usw2`, `rate(5 minutes)`, `Enabled` |
+| `trinh-05-cw-metrics-use1.png` | CloudWatch `P012/EndpointMonitor` → `EndpointUp`, `LatencyMs` có dữ liệu ở us-east-1 |
+| `trinh-06-cw-metrics-usw2.png` | CloudWatch `P012/EndpointMonitor` → `EndpointUp`, `LatencyMs` có dữ liệu ở us-west-2 |
