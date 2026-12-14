@@ -1,8 +1,3 @@
-"""Unit test cục bộ cho 4 Lambda – KHÔNG cần tài khoản AWS (dùng moto giả lập AWS).
-
-Cài:  pip install boto3 "moto[all]"
-Chạy: python -m unittest discover -s tests -v
-"""
 import importlib.util
 import json
 import os
@@ -27,7 +22,7 @@ def load(name):
     return mod
 
 
-def alarm_sns_event(state, alarm="p012-epmon-down-target-site-us-west-2", region="us-west-2",
+def alarm_sns_event(state, alarm="p012-alarm-endpoint-down-usw2", region="us-west-2",
                     ts="2026-12-10T10:00:00.000+0000"):
     msg = {"AlarmName": alarm, "NewStateValue": state, "NewStateReason": "Threshold Crossed",
            "StateChangeTime": ts, "Region": "US West (Oregon)",
@@ -71,13 +66,18 @@ class CheckerTest(unittest.TestCase):
                              {"name": "bad-site", "url": base + "/down"},
                              {"name": "dead-site", "url": "http://127.0.0.1:1/", "timeoutSec": 1}]}
         boto3.client("ssm").put_parameter(Name="/p012/epmon/endpoints-config", Type="String", Value=json.dumps(cfg))
-        res = {r["endpoint"]: r for r in load("checker").lambda_handler({}, None)}
+        out = load("checker").lambda_handler({}, None)
+        res = {r["endpoint"]: r for r in out["results"]}
         srv.shutdown()
         self.assertTrue(res["ok-site"]["up"])
         self.assertEqual(res["bad-site"]["status"], 503)
         self.assertFalse(res["bad-site"]["up"])
         self.assertFalse(res["dead-site"]["up"])
         self.assertIsNone(res["dead-site"]["latencyMs"])
+        self.assertEqual(out["summary"]["up"], 1)
+        names = {m["MetricName"] for m in boto3.client("cloudwatch").list_metrics(
+            Namespace="P012/EndpointMonitor")["Metrics"]}
+        self.assertEqual(names, {"EndpointUp", "LatencyMs"})
 
 
 @mock_aws
@@ -102,9 +102,9 @@ class IncidentRecorderTest(unittest.TestCase):
 
 
 @mock_aws
-class StatusUpdaterTest(unittest.TestCase):
+class StatusPublisherTest(unittest.TestCase):
     def test_logic(self):
-        mod = load("status-updater")
+        mod = load("status-publisher")
         f = mod.overall_endpoint_status
         self.assertEqual(f(["up", "up"]), "operational")
         self.assertEqual(f(["up", "slow"]), "degraded")
@@ -125,11 +125,11 @@ class StatusUpdaterTest(unittest.TestCase):
                        {"AttributeName": "startedAt", "KeyType": "RANGE"}])
         now = datetime.now(timezone.utc)
         for region, up in (("us-east-1", 1), ("us-west-2", 0)):
-            boto3.client("cloudwatch", region_name=region).put_metric_data(Namespace="UptimeMonitor", MetricData=[
-                {"MetricName": "Up", "Value": up, "Timestamp": now, "Dimensions": [
+            boto3.client("cloudwatch", region_name=region).put_metric_data(Namespace="P012/EndpointMonitor", MetricData=[
+                {"MetricName": "EndpointUp", "Value": up, "Timestamp": now, "Dimensions": [
                     {"Name": "Endpoint", "Value": "target-site"}, {"Name": "CheckerRegion", "Value": region}]}])
         os.environ["BUCKET_NAME"] = "p012-status-page-test"
-        mod = load("status-updater")
+        mod = load("status-publisher")
         mod.lambda_handler({}, None)
         body = json.loads(boto3.client("s3").get_object(Bucket="p012-status-page-test", Key="status.json")["Body"].read())
         self.assertEqual(body["overall"], "partial_outage")

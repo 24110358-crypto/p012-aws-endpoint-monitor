@@ -38,6 +38,11 @@ Parameters:
     Type: String
     Default: /p012/epmon/endpoints-config
 
+Mappings:
+  RegionSuffix:
+    us-east-1: { Short: use1 }
+    us-west-2: { Short: usw2 }
+
 Conditions:
   IsPrimary: !Equals [!Ref StackRole, primary]
   IsSecondary: !Equals [!Ref StackRole, secondary]
@@ -49,8 +54,10 @@ Resources:
   CheckerFunction:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: p012-epmon-checker
-      Description: p012 - doc SSM, goi HTTP GET endpoint, day metric Up/LatencyMs
+      FunctionName: !Sub
+        - p012-epmon-checker-${S}
+        - S: !FindInMap [RegionSuffix, !Ref "AWS::Region", Short]
+      Description: p012 - doc SSM, goi HTTP GET endpoint, day metric EndpointUp/LatencyMs
       Runtime: python3.12
       Handler: lambda_function.lambda_handler
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
@@ -61,11 +68,17 @@ Resources:
         Variables:
           SSM_PARAM: !Ref SsmParamName
           CHECKER_REGION: !Ref AWS::Region
+          METRIC_NAMESPACE: P012/EndpointMonitor
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
 
   CheckerSchedule:
     Type: AWS::Events::Rule
     Properties:
-      Name: p012-epmon-checker-schedule
+      Name: !Sub
+        - p012-epmon-schedule-${S}
+        - S: !FindInMap [RegionSuffix, !Ref "AWS::Region", Short]
       Description: p012 - goi checker dinh ky
       ScheduleExpression: !If [IsOneMinute, "rate(1 minute)", "rate(5 minutes)"]
       State: ENABLED
@@ -85,8 +98,11 @@ Resources:
   AlertsTopic:
     Type: AWS::SNS::Topic
     Properties:
-      TopicName: p012-epmon-alerts
+      TopicName: p012-epmon-alerts-topic
       DisplayName: p012 Endpoint Monitor
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
 
   EmailSubscription1:
     Type: AWS::SNS::Subscription
@@ -125,10 +141,12 @@ Resources:
   DownAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: !Sub p012-epmon-down-${EndpointName}-${AWS::Region}
-      AlarmDescription: !Sub "${EndpointName} khong phan hoi (Up < 1) 2 chu ky lien tiep, kiem tra tu ${AWS::Region}"
-      Namespace: UptimeMonitor
-      MetricName: Up
+      AlarmName: !Sub
+        - p012-alarm-endpoint-down-${S}
+        - S: !FindInMap [RegionSuffix, !Ref "AWS::Region", Short]
+      AlarmDescription: !Sub "${EndpointName} khong phan hoi (EndpointUp < 1) 2 chu ky lien tiep, kiem tra tu ${AWS::Region}"
+      Namespace: P012/EndpointMonitor
+      MetricName: EndpointUp
       Dimensions:
         - { Name: Endpoint, Value: !Ref EndpointName }
         - { Name: CheckerRegion, Value: !Ref AWS::Region }
@@ -141,13 +159,18 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]
       OKActions: [!Ref AlertsTopic]
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
 
   SlowAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: !Sub p012-epmon-slow-${EndpointName}-${AWS::Region}
+      AlarmName: !Sub
+        - p012-alarm-high-latency-${S}
+        - S: !FindInMap [RegionSuffix, !Ref "AWS::Region", Short]
       AlarmDescription: !Sub "${EndpointName} co do tre > ${LatencyThresholdMs} ms 2 chu ky lien tiep (${AWS::Region})"
-      Namespace: UptimeMonitor
+      Namespace: P012/EndpointMonitor
       MetricName: LatencyMs
       Dimensions:
         - { Name: Endpoint, Value: !Ref EndpointName }
@@ -161,11 +184,16 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]
       OKActions: [!Ref AlertsTopic]
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
 
   CheckerErrorsAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: !Sub p012-epmon-lambda-errors-${AWS::Region}
+      AlarmName: !Sub
+        - p012-alarm-checker-errors-${S}
+        - S: !FindInMap [RegionSuffix, !Ref "AWS::Region", Short]
       AlarmDescription: Lambda checker bi loi (khong doc duoc SSM / khong day duoc metric)
       Namespace: AWS/Lambda
       MetricName: Errors
@@ -181,6 +209,10 @@ Resources:
       OKActions: [!Ref AlertsTopic]
 
   # ---------------------------------------------------------------- Website cua nhom (chi primary)
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
+
   TargetSiteFunction:
     Type: AWS::Lambda::Function
     Condition: IsPrimary
@@ -197,6 +229,9 @@ Resources:
         Variables:
           MODE: ok
           SLOW_MS: "1500"
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
 
   TargetSiteUrl:
     Type: AWS::Lambda::Url
@@ -205,7 +240,7 @@ Resources:
       TargetFunctionArn: !GetAtt TargetSiteFunction.Arn
       AuthType: NONE
 
-  # Tu 10/2025, Function URL cong khai can CA HAI quyen: InvokeFunctionUrl va InvokeFunction
+  # Function URL public can them quyen InvokeFunction
   TargetSiteUrlPermission:
     Type: AWS::Lambda::Permission
     Condition: IsPrimary
@@ -237,6 +272,9 @@ Resources:
       KeySchema:
         - { AttributeName: endpoint, KeyType: HASH }
         - { AttributeName: startedAt, KeyType: RANGE }
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
 
   RecorderFunction:
     Type: AWS::Lambda::Function
@@ -255,6 +293,10 @@ Resources:
           TABLE_NAME: !Ref IncidentTable
 
   # SNS cua PrimaryRegion goi Lambda
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
+
   RecorderPermissionPrimary:
     Type: AWS::Lambda::Permission
     Condition: IsPrimary
@@ -272,7 +314,7 @@ Resources:
       FunctionName: !Ref RecorderFunction
       Action: lambda:InvokeFunction
       Principal: sns.amazonaws.com
-      SourceArn: !Sub arn:${AWS::Partition}:sns:${SecondaryRegion}:${AWS::AccountId}:p012-epmon-alerts
+      SourceArn: !Sub arn:${AWS::Partition}:sns:${SecondaryRegion}:${AWS::AccountId}:p012-epmon-alerts-topic
 
   # ---------------------------------------------------------------- Status Page (chi primary)
   StatusBucket:
@@ -290,6 +332,9 @@ Resources:
       OwnershipControls:
         Rules:
           - ObjectOwnership: BucketOwnerEnforced
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
 
   StatusBucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -306,36 +351,42 @@ Resources:
             Resource:
               - !Sub ${StatusBucket.Arn}/index.html
               - !Sub ${StatusBucket.Arn}/status.json
+              - !Sub ${StatusBucket.Arn}/style.css
+              - !Sub ${StatusBucket.Arn}/app.js
 
   StatusUpdaterFunction:
     Type: AWS::Lambda::Function
     Condition: IsPrimary
     Properties:
-      FunctionName: p012-epmon-status-updater
+      FunctionName: p012-epmon-status-publisher
       Description: p012 - doc CloudWatch 2 Region + DynamoDB, ghi status.json len S3
       Runtime: python3.12
       Handler: lambda_function.lambda_handler
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 30
       MemorySize: 128
-      Code: ../src/status-updater/
+      Code: ../src/status-publisher/
       Environment:
         Variables:
           BUCKET_NAME: !Ref StatusBucket
           TABLE_NAME: !Ref IncidentTable
           SSM_PARAM: !Ref SsmParamName
           REGIONS: !Sub ${PrimaryRegion},${SecondaryRegion}
+          METRIC_NAMESPACE: P012/EndpointMonitor
+      Tags:
+        - { Key: Project, Value: P012-EndpointMonitor }
+        - { Key: Owner, Value: 24110358-24110328 }
 
   StatusUpdaterSchedule:
     Type: AWS::Events::Rule
     Condition: IsPrimary
     Properties:
-      Name: p012-epmon-status-schedule
+      Name: p012-epmon-publisher-schedule
       Description: p012 - cap nhat status.json dinh ky
       ScheduleExpression: !If [IsOneMinute, "rate(1 minute)", "rate(5 minutes)"]
       State: ENABLED
       Targets:
-        - Id: status-updater
+        - Id: status-publisher
           Arn: !GetAtt StatusUpdaterFunction.Arn
 
   StatusUpdaterSchedulePermission:
@@ -352,38 +403,38 @@ Resources:
     Type: AWS::CloudWatch::Dashboard
     Condition: IsPrimary
     Properties:
-      DashboardName: p012-epmon-dashboard
+      DashboardName: P012-MultiRegion-Endpoint-Dashboard
       DashboardBody: !Sub |
         {
           "widgets": [
             {"type": "metric", "x": 0, "y": 0, "width": 12, "height": 6,
-             "properties": {"title": "Up (1 = song) - ${EndpointName}", "view": "timeSeries", "stat": "Average", "period": 60,
+             "properties": {"title": "EndpointUp (1 = song) - ${EndpointName}", "view": "timeSeries", "stat": "Average", "period": 60,
                "region": "${PrimaryRegion}", "yAxis": {"left": {"min": 0, "max": 1}},
                "metrics": [
-                 ["UptimeMonitor", "Up", "Endpoint", "${EndpointName}", "CheckerRegion", "${PrimaryRegion}", {"region": "${PrimaryRegion}", "label": "${PrimaryRegion}"}],
-                 ["UptimeMonitor", "Up", "Endpoint", "${EndpointName}", "CheckerRegion", "${SecondaryRegion}", {"region": "${SecondaryRegion}", "label": "${SecondaryRegion}"}]
+                 ["P012/EndpointMonitor", "EndpointUp", "Endpoint", "${EndpointName}", "CheckerRegion", "${PrimaryRegion}", {"region": "${PrimaryRegion}", "label": "${PrimaryRegion}"}],
+                 ["P012/EndpointMonitor", "EndpointUp", "Endpoint", "${EndpointName}", "CheckerRegion", "${SecondaryRegion}", {"region": "${SecondaryRegion}", "label": "${SecondaryRegion}"}]
                ]}},
             {"type": "metric", "x": 12, "y": 0, "width": 12, "height": 6,
              "properties": {"title": "LatencyMs - ${EndpointName}", "view": "timeSeries", "stat": "Average", "period": 60,
                "region": "${PrimaryRegion}",
                "annotations": {"horizontal": [{"label": "Nguong", "value": ${LatencyThresholdMs}}]},
                "metrics": [
-                 ["UptimeMonitor", "LatencyMs", "Endpoint", "${EndpointName}", "CheckerRegion", "${PrimaryRegion}", {"region": "${PrimaryRegion}", "label": "${PrimaryRegion}"}],
-                 ["UptimeMonitor", "LatencyMs", "Endpoint", "${EndpointName}", "CheckerRegion", "${SecondaryRegion}", {"region": "${SecondaryRegion}", "label": "${SecondaryRegion}"}]
+                 ["P012/EndpointMonitor", "LatencyMs", "Endpoint", "${EndpointName}", "CheckerRegion", "${PrimaryRegion}", {"region": "${PrimaryRegion}", "label": "${PrimaryRegion}"}],
+                 ["P012/EndpointMonitor", "LatencyMs", "Endpoint", "${EndpointName}", "CheckerRegion", "${SecondaryRegion}", {"region": "${SecondaryRegion}", "label": "${SecondaryRegion}"}]
                ]}},
             {"type": "metric", "x": 0, "y": 6, "width": 12, "height": 6,
              "properties": {"title": "Lambda checker Errors", "view": "timeSeries", "stat": "Sum", "period": 300,
                "region": "${PrimaryRegion}",
                "metrics": [
-                 ["AWS/Lambda", "Errors", "FunctionName", "p012-epmon-checker", {"region": "${PrimaryRegion}", "label": "${PrimaryRegion}"}],
-                 ["AWS/Lambda", "Errors", "FunctionName", "p012-epmon-checker", {"region": "${SecondaryRegion}", "label": "${SecondaryRegion}"}]
+                 ["AWS/Lambda", "Errors", "FunctionName", "p012-epmon-checker-use1", {"region": "${PrimaryRegion}", "label": "${PrimaryRegion}"}],
+                 ["AWS/Lambda", "Errors", "FunctionName", "p012-epmon-checker-usw2", {"region": "${SecondaryRegion}", "label": "${SecondaryRegion}"}]
                ]}},
             {"type": "alarm", "x": 12, "y": 6, "width": 12, "height": 6,
              "properties": {"title": "Alarm ${PrimaryRegion}",
                "alarms": [
-                 "arn:${AWS::Partition}:cloudwatch:${PrimaryRegion}:${AWS::AccountId}:alarm:p012-epmon-down-${EndpointName}-${PrimaryRegion}",
-                 "arn:${AWS::Partition}:cloudwatch:${PrimaryRegion}:${AWS::AccountId}:alarm:p012-epmon-slow-${EndpointName}-${PrimaryRegion}",
-                 "arn:${AWS::Partition}:cloudwatch:${PrimaryRegion}:${AWS::AccountId}:alarm:p012-epmon-lambda-errors-${PrimaryRegion}"
+                 "arn:${AWS::Partition}:cloudwatch:${PrimaryRegion}:${AWS::AccountId}:alarm:p012-alarm-endpoint-down-use1",
+                 "arn:${AWS::Partition}:cloudwatch:${PrimaryRegion}:${AWS::AccountId}:alarm:p012-alarm-high-latency-use1",
+                 "arn:${AWS::Partition}:cloudwatch:${PrimaryRegion}:${AWS::AccountId}:alarm:p012-alarm-checker-errors-use1"
                ]}}
           ]
         }
@@ -406,4 +457,4 @@ Outputs:
     Value: !GetAtt StatusBucket.WebsiteURL
   DashboardUrl:
     Condition: IsPrimary
-    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=p012-epmon-dashboard
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=P012-MultiRegion-Endpoint-Dashboard

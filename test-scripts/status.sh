@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
-# Xem nhanh toàn bộ trạng thái để chụp minh chứng: target-site, Alarm 2 Region, sự cố DynamoDB, status.json.
-#   bash test-scripts/status.sh          # xem 1 lần
-#   bash test-scripts/status.sh --now    # chạy checker 2 Region + status-updater ngay rồi mới xem
 set -uo pipefail
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 mkdir -p /tmp/p012
 
 if [ "${1:-}" = "--now" ]; then
-  for r in us-east-1 us-west-2; do
-    aws lambda invoke --region "$r" --function-name p012-epmon-checker /tmp/p012/c.json >/dev/null
+  for pair in us-east-1:use1 us-west-2:usw2; do
+    r=${pair%%:*}
+    aws lambda invoke --region "$r" --function-name "p012-epmon-checker-${pair##*:}" /tmp/p012/c.json >/dev/null
     echo "checker [$r]: $(cat /tmp/p012/c.json)"
   done
-  aws lambda invoke --region us-east-1 --function-name p012-epmon-status-updater /tmp/p012/s.json >/dev/null
+  aws lambda invoke --region us-east-1 --function-name p012-epmon-status-publisher /tmp/p012/s.json >/dev/null
 fi
 
 echo "== UTC $(date -u +%FT%TZ) · Account $ACCOUNT =="
@@ -23,7 +21,7 @@ echo "-- target-site MODE: $(aws lambda get-function-configuration --region us-e
 
 for r in us-east-1 us-west-2; do
   echo "-- Alarm $r:"
-  aws cloudwatch describe-alarms --region "$r" --alarm-name-prefix p012-epmon- \
+  aws cloudwatch describe-alarms --region "$r" --alarm-name-prefix p012-alarm- \
     --query 'MetricAlarms[].[AlarmName,StateValue,StateUpdatedTimestamp]' --output table
 done
 

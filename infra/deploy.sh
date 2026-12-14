@@ -71,14 +71,17 @@ OWNER_TAG="$OWNER_TAG" PROJECT_TAG="$PROJECT_TAG" bash scripts/w1-setup-labrole-
 
 deploy_stack "$SECONDARY" secondary
 
-aws s3 cp frontend/index.html "s3://$BUCKET/index.html" --content-type "text/html; charset=utf-8" \
-  --cache-control "no-cache" --region "$PRIMARY"
+for f in index.html:text/html style.css:text/css app.js:application/javascript; do
+  aws s3 cp "frontend/${f%%:*}" "s3://$BUCKET/${f%%:*}" --content-type "${f#*:}; charset=utf-8" \
+    --cache-control "no-cache" --region "$PRIMARY"
+done
 
-for r in "$PRIMARY" "$SECONDARY"; do
-  aws lambda invoke --region "$r" --function-name p012-epmon-checker "build/checker-$r.json" >/dev/null
+for pair in "$PRIMARY:use1" "$SECONDARY:usw2"; do
+  r=${pair%%:*}
+  aws lambda invoke --region "$r" --function-name "p012-epmon-checker-${pair##*:}" "build/checker-$r.json" >/dev/null
   echo "[$r] $(cat "build/checker-$r.json")"
 done
-aws lambda invoke --region "$PRIMARY" --function-name p012-epmon-status-updater build/status.json >/dev/null
+aws lambda invoke --region "$PRIMARY" --function-name p012-epmon-status-publisher build/status.json >/dev/null
 
 echo "Website: $TARGET_URL"
 echo "Status Page: $PAGE_URL"
