@@ -33,20 +33,23 @@ Nhóm xây dựng hệ thống Serverless để kiểm tra website định kỳ 
 ```text
 p012-aws-endpoint-monitor/
 ├── architecture/      # sơ đồ kiến trúc (.drawio, .png)
-├── config/
+├── config/            # file cấu hình endpoint 
 ├── scripts/           # script tạo SSM Parameter ở 2 Region
 ├── src/               # code Lambda
+│   ├── checker/           # kiểm tra endpoint, đẩy metric
+│   ├── target-site/       # website mục tiêu
+│   └── status-publisher/  # ghi status.json lên S3
 ├── frontend/          # Status Page
 ├── infra/             # CloudFormation, deploy, cleanup
-├── test-scripts/
-├── tests/
+├── test-scripts/      # script kiểm tra trạng thái hệ thống
+├── tests/             # unit test cho Lambda
 ├── docs/              # ghi chú kỹ thuật, quy chuẩn tag, worklog
-└── evidence/          # ảnh minh chứng theo tuần (w1–w4)
+└── evidence/          # ảnh minh chứng theo tuần (w1-w4)
 ```
 
 ## Tiến độ
 
 - [x] Tuần 1: Nghiên cứu dịch vụ, vẽ sơ đồ v1, tạo repo, kiểm tra LabRole, tạo SSM ở 2 Region
-- [ ] Tuần 2: Lambda checker, EventBridge, DynamoDB, Status Page
+- [x] Tuần 2: Lambda checker, EventBridge, DynamoDB, Status Page
 - [ ] Tuần 3: Alarm, SNS, Dashboard, CloudFormation
 - [ ] Tuần 4: Kiểm thử, chi phí, dọn dẹp, báo cáo
