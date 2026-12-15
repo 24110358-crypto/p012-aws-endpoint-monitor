@@ -1,0 +1,66 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Multi-Region Latency Comparison (ms)",
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "us-east-1",
+        "stat": "Average",
+        "period": 60,
+        "yAxis": {
+          "left": {
+            "label": "Latency (ms)",
+            "min": 0
+          }
+        },
+        "annotations": {
+          "horizontal": [
+            {
+              "label": "Slow Threshold (1000 ms)",
+              "value": 1000,
+              "color": "#d62728"
+            }
+          ]
+        },
+        "metrics": [
+          [ "P012/EndpointMonitor", "LatencyMs", "Endpoint", "target-site", "CheckerRegion", "us-east-1", { "region": "us-east-1", "label": "us-east-1 (N. Virginia)" } ],
+          [ "P012/EndpointMonitor", "LatencyMs", "Endpoint", "target-site", "CheckerRegion", "us-west-2", { "region": "us-west-2", "label": "us-west-2 (Oregon)" } ]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 0,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "title": "Endpoint Availability (1 = UP, 0 = DOWN)",
+        "view": "singleValue",
+        "region": "us-east-1",
+        "stat": "Average",
+        "period": 300,
+        "metrics": [
+          [ "P012/EndpointMonitor", "EndpointUp", "Endpoint", "target-site", "CheckerRegion", "us-east-1", { "region": "us-east-1", "label": "us-east-1 (UP=1)" } ],
+          [ "P012/EndpointMonitor", "EndpointUp", "Endpoint", "target-site", "CheckerRegion", "us-west-2", { "region": "us-west-2", "label": "us-west-2 (UP=1)" } ]
+        ]
+      }
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 6,
+      "width": 24,
+      "height": 3,
+      "properties": {
+        "markdown": "## p012 – Multi-Region Endpoint Monitor\n- **Namespace:** `P012/EndpointMonitor` | **Metrics:** `EndpointUp`, `LatencyMs`\n- **Regions:** `us-east-1` (Primary) & `us-west-2` (Secondary) | **Thresholds:** `EndpointUp < 1` (DOWN), `LatencyMs > 1000 ms` (SLOW)"
+      }
+    }
+  ]
+}
