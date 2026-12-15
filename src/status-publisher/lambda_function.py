@@ -22,7 +22,7 @@ from decimal import Decimal
 import boto3
 from boto3.dynamodb.conditions import Key
 
-NAMESPACE = "UptimeMonitor"
+NAMESPACE = os.environ.get("METRIC_NAMESPACE", "P012/EndpointMonitor")
 BUCKET_NAME = os.environ.get("BUCKET_NAME", "")
 TABLE_NAME = os.environ.get("TABLE_NAME", "p012-epmon-incident-history")
 SSM_PARAM = os.environ.get("SSM_PARAM", "/p012/epmon/endpoints-config")
@@ -72,7 +72,7 @@ def latest_metrics(region, endpoints):
     queries = []
     for i, ep in enumerate(endpoints):
         dims = [{"Name": "Endpoint", "Value": ep["name"]}, {"Name": "CheckerRegion", "Value": region}]
-        for metric, qid in (("Up", f"up{i}"), ("LatencyMs", f"lat{i}")):
+        for metric, qid in (("EndpointUp", f"up{i}"), ("LatencyMs", f"lat{i}")):
             queries.append({"Id": qid, "ReturnData": True, "MetricStat": {
                 "Metric": {"Namespace": NAMESPACE, "MetricName": metric, "Dimensions": dims},
                 "Period": 60, "Stat": "Average"}})
