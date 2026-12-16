@@ -37,12 +37,12 @@ Parameters:
   SsmParamName:
     Type: String
     Default: /p012/epmon/endpoints-config
-  RecorderReservedConcurrency:
+  ReservedConcurrency:
     Type: Number
-    Default: 0
-    MinValue: 0
+    Default: 5
+    MinValue: 1
     MaxValue: 10
-    Description: 0 = khong dat (Learner Lab chi co 10 concurrent nen khong dat duoc)
+    Description: So Lambda chay cung luc toi da cho moi ham p012
 
 Mappings:
   RegionSuffix:
@@ -54,7 +54,6 @@ Conditions:
   IsSecondary: !Equals [!Ref StackRole, secondary]
   HasEmail2: !Not [!Equals [!Ref AlertEmail2, ""]]
   IsOneMinute: !Equals [!Ref ScheduleMinutes, "1"]
-  HasRecorderConcurrency: !Not [!Equals [!Ref RecorderReservedConcurrency, 0]]
 
 Resources:
   # ---------------------------------------------------------------- Checker (ca 2 Region)
@@ -70,6 +69,7 @@ Resources:
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 30
       MemorySize: 128
+      ReservedConcurrentExecutions: !Ref ReservedConcurrency
       Code: ../src/checker/
       Environment:
         Variables:
@@ -230,6 +230,7 @@ Resources:
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 10
       MemorySize: 128
+      ReservedConcurrentExecutions: !Ref ReservedConcurrency
       Code: ../src/target-site/
       Environment:
         Variables:
@@ -293,7 +294,7 @@ Resources:
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 15
       MemorySize: 128
-      ReservedConcurrentExecutions: !If [HasRecorderConcurrency, !Ref RecorderReservedConcurrency, !Ref AWS::NoValue]
+      ReservedConcurrentExecutions: !Ref ReservedConcurrency
       Code: ../src/incident-recorder/
       Environment:
         Variables:
@@ -371,6 +372,7 @@ Resources:
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 30
       MemorySize: 128
+      ReservedConcurrentExecutions: !Ref ReservedConcurrency
       Code: ../src/status-publisher/
       Environment:
         Variables:
