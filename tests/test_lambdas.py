@@ -100,6 +100,21 @@ class IncidentRecorderTest(unittest.TestCase):
         item = self.mod.table.scan()["Items"][0]
         self.assertEqual((item["status"], item["checkerRegion"], item["type"]), ("CLOSED", "us-west-2", "DOWN"))
 
+    def test_alarm_type_from_name(self):
+        p = self.mod.parse_alarm
+        self.assertEqual(p({"AlarmName": "p012-alarm-endpoint-down-use1"})["type"], "DOWN")
+        self.assertEqual(p({"AlarmName": "p012-alarm-high-latency-use1"})["type"], "SLOW")
+        self.assertEqual(p({"AlarmName": "p012-alarm-checker-errors-usw2"})["type"], "CHECKER_ERROR")
+
+    def test_duplicate_sns_and_same_second(self):
+        r1 = self.mod.lambda_handler(alarm_sns_event("ALARM"), None)[0]
+        r2 = self.mod.lambda_handler(alarm_sns_event("ALARM"), None)[0]          # SNS giao lặp
+        self.assertEqual((r1["action"], r2["action"]), ("opened", "duplicate"))
+        r3 = self.mod.lambda_handler(alarm_sns_event("ALARM", alarm="p012-alarm-endpoint-down-use1",
+                                                     region="us-east-1"), None)[0]  # cùng giây, Region khác
+        self.assertEqual(r3["action"], "opened")
+        self.assertEqual(len(self.mod.table.scan()["Items"]), 2)
+
 
 @mock_aws
 class StatusPublisherTest(unittest.TestCase):
