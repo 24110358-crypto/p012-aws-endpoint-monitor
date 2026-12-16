@@ -61,17 +61,23 @@ TARGET_URL=$(lay_output "$PRIMARY" p012-epmon-primary TargetSiteUrl)
 BUCKET=$(lay_output "$PRIMARY" p012-epmon-primary StatusBucketName)
 PAGE_URL=$(lay_output "$PRIMARY" p012-epmon-primary StatusPageUrl)
 
-if [ ! -f "$CONFIG" ]; then
-  cp config/endpoints-config.example.json "$CONFIG"
-fi
-if grep -q "REPLACE_ME" "$CONFIG"; then
-  sed -i "s#REPLACE_ME_WITH_FUNCTION_URL#${TARGET_URL}#" "$CONFIG"
-fi
+# Luon ghi URL hien tai cua target-site vao config (URL doi moi lan stack bi xoa va dung lai)
+[ -f "$CONFIG" ] || cp config/endpoints-config.example.json "$CONFIG"
+python3 - "$CONFIG" "$TARGET_URL" <<'PY'
+import json, sys
+path, url = sys.argv[1], sys.argv[2]
+cfg = json.load(open(path))
+for ep in cfg["endpoints"]:
+    if ep.get("name") == "target-site":
+        ep["url"] = url
+json.dump(cfg, open(path, "w"), indent=2)
+PY
 OWNER_TAG="$OWNER_TAG" PROJECT_TAG="$PROJECT_TAG" bash scripts/w1-setup-labrole-ssm.sh
 
 deploy_stack "$SECONDARY" secondary
 
 for f in index.html:text/html style.css:text/css app.js:application/javascript; do
+  [ -f "frontend/${f%%:*}" ] || continue      # repo co the chi co index.html
   aws s3 cp "frontend/${f%%:*}" "s3://$BUCKET/${f%%:*}" --content-type "${f#*:}; charset=utf-8" \
     --cache-control "no-cache" --region "$PRIMARY"
 done
@@ -83,6 +89,16 @@ for pair in "$PRIMARY:use1" "$SECONDARY:usw2"; do
 done
 aws lambda invoke --region "$PRIMARY" --function-name p012-epmon-status-publisher build/status.json >/dev/null
 
+# Log Lambda chi giu 7 ngay cho do ton budget Lab
+for r in "$PRIMARY" "$SECONDARY"; do
+  for lg in $(aws logs describe-log-groups --region "$r" --log-group-name-prefix /aws/lambda/p012-epmon \
+                --query 'logGroups[].logGroupName' --output text); do
+    aws logs put-retention-policy --region "$r" --log-group-name "$lg" --retention-in-days 7
+  done
+done
+
+echo
+echo "!!! Mo email (ca thu muc Spam) va bam 'Confirm subscription' cho 2 email AWS Notification (us-east-1 va us-west-2)."
 echo "Website: $TARGET_URL"
 echo "Status Page: $PAGE_URL"
 echo "Dashboard: $(lay_output "$PRIMARY" p012-epmon-primary DashboardUrl)"

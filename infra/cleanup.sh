@@ -26,7 +26,27 @@ for pair in "$SECONDARY:secondary" "$PRIMARY:primary"; do
     && echo "   OK đã xóa" || echo "   LOI: kiểm tra lại trên Console (CloudFormation → Events)"
 done
 
-echo "== 3. Xóa bucket artifacts, SSM Parameter, Log groups =="
+echo "== 3. Xóa tài nguyên tạo tay (Console) ở tuần 1–2 còn sót, nếu có =="
+# Tài nguyên tạo bằng Console không thuộc stack nên delete-stack không xóa, và sẽ làm
+# CloudFormation báo "already exists" khi dựng lại -> xóa theo đúng tên chuẩn.
+for region in "$PRIMARY" "$SECONDARY"; do
+  for rule in $(aws events list-rules --region "$region" --name-prefix p012-epmon- --query 'Rules[].Name' --output text 2>/dev/null); do
+    ids=$(aws events list-targets-by-rule --region "$region" --rule "$rule" --query 'Targets[].Id' --output text)
+    [ -n "$ids" ] && aws events remove-targets --region "$region" --rule "$rule" --ids $ids >/dev/null
+    aws events delete-rule --region "$region" --name "$rule" && echo "   OK rule $rule ($region)"
+  done
+  for fn in $(aws lambda list-functions --region "$region" --query 'Functions[?starts_with(FunctionName, `p012-epmon-`)].FunctionName' --output text 2>/dev/null); do
+    aws lambda delete-function --region "$region" --function-name "$fn" && echo "   OK lambda $fn ($region)"
+  done
+  alarms=$(aws cloudwatch describe-alarms --region "$region" --alarm-name-prefix p012-alarm- --query 'MetricAlarms[].AlarmName' --output text 2>/dev/null)
+  [ -n "$alarms" ] && aws cloudwatch delete-alarms --region "$region" --alarm-names $alarms && echo "   OK alarm $alarms ($region)"
+  aws sns delete-topic --region "$region" --topic-arn "arn:aws:sns:$region:$ACCOUNT:p012-epmon-alerts-topic" 2>/dev/null || true
+done
+aws dynamodb delete-table --region "$PRIMARY" --table-name p012-epmon-incident-history >/dev/null 2>&1 \
+  && echo "   OK DynamoDB p012-epmon-incident-history" || true
+aws cloudwatch delete-dashboards --region "$PRIMARY" --dashboard-names P012-MultiRegion-Endpoint-Dashboard 2>/dev/null || true
+
+echo "== 4. Xóa bucket artifacts, SSM Parameter, Log groups =="
 for region in "$PRIMARY" "$SECONDARY"; do
   aws s3 rb "s3://p012-epmon-artifacts-$ACCOUNT-$region" --force --region "$region" 2>/dev/null || true
   aws ssm delete-parameter --region "$region" --name "$PARAM" 2>/dev/null && echo "   OK SSM $region" || true
@@ -36,7 +56,7 @@ for region in "$PRIMARY" "$SECONDARY"; do
   done
 done
 
-echo "== 4. Kiểm tra còn sót tài nguyên có tag Project không =="
+echo "== 5. Kiểm tra còn sót tài nguyên có tag Project không =="
 for region in "$PRIMARY" "$SECONDARY"; do
   echo "-- $region:"
   aws resourcegroupstaggingapi get-resources --region "$region" \
