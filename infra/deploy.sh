@@ -61,17 +61,13 @@ TARGET_URL=$(lay_output "$PRIMARY" p012-epmon-primary TargetSiteUrl)
 BUCKET=$(lay_output "$PRIMARY" p012-epmon-primary StatusBucketName)
 PAGE_URL=$(lay_output "$PRIMARY" p012-epmon-primary StatusPageUrl)
 
-if [ ! -f "$CONFIG" ]; then
-  cp config/endpoints-config.example.json "$CONFIG"
-fi
-if grep -q "REPLACE_ME" "$CONFIG"; then
-  sed -i "s#REPLACE_ME_WITH_FUNCTION_URL#${TARGET_URL}#" "$CONFIG"
-fi
+sed "s#REPLACE_ME_WITH_FUNCTION_URL#${TARGET_URL}#" config/endpoints-config.example.json > "$CONFIG"
 OWNER_TAG="$OWNER_TAG" PROJECT_TAG="$PROJECT_TAG" bash scripts/w1-setup-labrole-ssm.sh
 
 deploy_stack "$SECONDARY" secondary
 
 for f in index.html:text/html style.css:text/css app.js:application/javascript; do
+  [ -f "frontend/${f%%:*}" ] || continue
   aws s3 cp "frontend/${f%%:*}" "s3://$BUCKET/${f%%:*}" --content-type "${f#*:}; charset=utf-8" \
     --cache-control "no-cache" --region "$PRIMARY"
 done
@@ -83,6 +79,15 @@ for pair in "$PRIMARY:use1" "$SECONDARY:usw2"; do
 done
 aws lambda invoke --region "$PRIMARY" --function-name p012-epmon-status-publisher build/status.json >/dev/null
 
+# giu log 7 ngay
+for r in "$PRIMARY" "$SECONDARY"; do
+  for lg in $(aws logs describe-log-groups --region "$r" --log-group-name-prefix /aws/lambda/p012-epmon \
+                --query 'logGroups[].logGroupName' --output text); do
+    aws logs put-retention-policy --region "$r" --log-group-name "$lg" --retention-in-days 7
+  done
+done
+
+echo "Nho vao email bam Confirm subscription (2 email, xem ca Spam)"
 echo "Website: $TARGET_URL"
 echo "Status Page: $PAGE_URL"
 echo "Dashboard: $(lay_output "$PRIMARY" p012-epmon-primary DashboardUrl)"

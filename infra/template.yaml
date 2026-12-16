@@ -37,6 +37,12 @@ Parameters:
   SsmParamName:
     Type: String
     Default: /p012/epmon/endpoints-config
+  ReservedConcurrency:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    MaxValue: 10
+    Description: So Lambda chay cung luc toi da cho moi ham p012
 
 Mappings:
   RegionSuffix:
@@ -63,6 +69,7 @@ Resources:
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 30
       MemorySize: 128
+      ReservedConcurrentExecutions: !Ref ReservedConcurrency
       Code: ../src/checker/
       Environment:
         Variables:
@@ -207,12 +214,11 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]
       OKActions: [!Ref AlertsTopic]
-
-  # ---------------------------------------------------------------- Website cua nhom (chi primary)
       Tags:
         - { Key: Project, Value: P012-EndpointMonitor }
         - { Key: Owner, Value: 24110358-24110328 }
 
+  # ---------------------------------------------------------------- Website cua nhom (chi primary)
   TargetSiteFunction:
     Type: AWS::Lambda::Function
     Condition: IsPrimary
@@ -224,6 +230,7 @@ Resources:
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 10
       MemorySize: 128
+      ReservedConcurrentExecutions: !Ref ReservedConcurrency
       Code: ../src/target-site/
       Environment:
         Variables:
@@ -287,16 +294,16 @@ Resources:
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 15
       MemorySize: 128
+      ReservedConcurrentExecutions: !Ref ReservedConcurrency
       Code: ../src/incident-recorder/
       Environment:
         Variables:
           TABLE_NAME: !Ref IncidentTable
-
-  # SNS cua PrimaryRegion goi Lambda
       Tags:
         - { Key: Project, Value: P012-EndpointMonitor }
         - { Key: Owner, Value: 24110358-24110328 }
 
+  # SNS cua PrimaryRegion goi Lambda
   RecorderPermissionPrimary:
     Type: AWS::Lambda::Permission
     Condition: IsPrimary
@@ -365,6 +372,7 @@ Resources:
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 30
       MemorySize: 128
+      ReservedConcurrentExecutions: !Ref ReservedConcurrency
       Code: ../src/status-publisher/
       Environment:
         Variables:
@@ -444,6 +452,11 @@ Outputs:
     Value: !GetAtt CheckerFunction.Arn
   AlertsTopicArn:
     Value: !Ref AlertsTopic
+  AlarmNames:
+    Value: !Join [", ", [!Ref DownAlarm, !Ref SlowAlarm, !Ref CheckerErrorsAlarm]]
+  RecorderFunctionArn:
+    Condition: IsPrimary
+    Value: !GetAtt RecorderFunction.Arn
   TargetSiteUrl:
     Condition: IsPrimary
     Description: URL website cua nhom - dien vao config/endpoints-config.json
