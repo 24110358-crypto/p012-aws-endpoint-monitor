@@ -51,5 +51,5 @@ p012-aws-endpoint-monitor/
 
 - [x] Tuần 1: Nghiên cứu dịch vụ, vẽ sơ đồ v1, tạo repo, kiểm tra LabRole, tạo SSM ở 2 Region
 - [x] Tuần 2: Lambda checker, EventBridge, DynamoDB, Status Page
-- [ ] Tuần 3: Alarm, SNS, Dashboard, CloudFormation
+- [x] Tuần 3: Alarm, SNS, Dashboard, CloudFormation
 - [ ] Tuần 4: Kiểm thử, chi phí, dọn dẹp, báo cáo
