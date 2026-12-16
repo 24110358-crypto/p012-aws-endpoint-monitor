@@ -37,6 +37,12 @@ Parameters:
   SsmParamName:
     Type: String
     Default: /p012/epmon/endpoints-config
+  RecorderReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 10
+    Description: 0 = khong dat (Learner Lab chi co 10 concurrent nen khong dat duoc)
 
 Mappings:
   RegionSuffix:
@@ -48,6 +54,7 @@ Conditions:
   IsSecondary: !Equals [!Ref StackRole, secondary]
   HasEmail2: !Not [!Equals [!Ref AlertEmail2, ""]]
   IsOneMinute: !Equals [!Ref ScheduleMinutes, "1"]
+  HasRecorderConcurrency: !Not [!Equals [!Ref RecorderReservedConcurrency, 0]]
 
 Resources:
   # ---------------------------------------------------------------- Checker (ca 2 Region)
@@ -207,12 +214,11 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: [!Ref AlertsTopic]
       OKActions: [!Ref AlertsTopic]
-
-  # ---------------------------------------------------------------- Website cua nhom (chi primary)
       Tags:
         - { Key: Project, Value: P012-EndpointMonitor }
         - { Key: Owner, Value: 24110358-24110328 }
 
+  # ---------------------------------------------------------------- Website cua nhom (chi primary)
   TargetSiteFunction:
     Type: AWS::Lambda::Function
     Condition: IsPrimary
@@ -287,16 +293,16 @@ Resources:
       Role: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/LabRole
       Timeout: 15
       MemorySize: 128
+      ReservedConcurrentExecutions: !If [HasRecorderConcurrency, !Ref RecorderReservedConcurrency, !Ref AWS::NoValue]
       Code: ../src/incident-recorder/
       Environment:
         Variables:
           TABLE_NAME: !Ref IncidentTable
-
-  # SNS cua PrimaryRegion goi Lambda
       Tags:
         - { Key: Project, Value: P012-EndpointMonitor }
         - { Key: Owner, Value: 24110358-24110328 }
 
+  # SNS cua PrimaryRegion goi Lambda
   RecorderPermissionPrimary:
     Type: AWS::Lambda::Permission
     Condition: IsPrimary
@@ -444,6 +450,11 @@ Outputs:
     Value: !GetAtt CheckerFunction.Arn
   AlertsTopicArn:
     Value: !Ref AlertsTopic
+  AlarmNames:
+    Value: !Join [", ", [!Ref DownAlarm, !Ref SlowAlarm, !Ref CheckerErrorsAlarm]]
+  RecorderFunctionArn:
+    Condition: IsPrimary
+    Value: !GetAtt RecorderFunction.Arn
   TargetSiteUrl:
     Condition: IsPrimary
     Description: URL website cua nhom - dien vao config/endpoints-config.json
