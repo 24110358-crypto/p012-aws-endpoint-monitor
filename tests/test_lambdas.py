@@ -13,14 +13,11 @@ from moto import mock_aws
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 os.environ.update(AWS_DEFAULT_REGION="us-east-1", AWS_ACCESS_KEY_ID="test", AWS_SECRET_ACCESS_KEY="test")
 
-
 def load(name):
-    """Nạp src/<name>/lambda_function.py thành module riêng (4 file trùng tên)."""
     spec = importlib.util.spec_from_file_location(name.replace("-", "_"), ROOT / "src" / name / "lambda_function.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
-
 
 def alarm_sns_event(state, alarm="p012-alarm-endpoint-down-usw2", region="us-west-2",
                     ts="2026-12-10T10:00:00.000+0000"):
@@ -30,7 +27,6 @@ def alarm_sns_event(state, alarm="p012-alarm-endpoint-down-usw2", region="us-wes
            "Trigger": {"Dimensions": [{"name": "Endpoint", "value": "target-site"},
                                       {"name": "CheckerRegion", "value": region}]}}
     return {"Records": [{"Sns": {"Message": json.dumps(msg)}}]}
-
 
 class TargetSiteTest(unittest.TestCase):
     def call(self, mode, region="us-east-1"):
@@ -42,9 +38,8 @@ class TargetSiteTest(unittest.TestCase):
         self.assertEqual(self.call("ok"), 200)
         self.assertEqual(self.call("down"), 503)
         self.assertEqual(self.call("down-us-west-2", "us-west-2"), 503)
-        self.assertEqual(self.call("down-us-west-2", "us-east-1"), 200)   # Partial: chỉ 1 Region thấy Down
+        self.assertEqual(self.call("down-us-west-2", "us-east-1"), 200)   
         os.environ["MODE"] = "ok"
-
 
 class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -54,7 +49,6 @@ class _Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
-
 
 @mock_aws
 class CheckerTest(unittest.TestCase):
@@ -79,7 +73,6 @@ class CheckerTest(unittest.TestCase):
             Namespace="P012/EndpointMonitor")["Metrics"]}
         self.assertEqual(names, {"EndpointUp", "LatencyMs"})
 
-
 @mock_aws
 class IncidentRecorderTest(unittest.TestCase):
     def setUp(self):
@@ -100,6 +93,17 @@ class IncidentRecorderTest(unittest.TestCase):
         item = self.mod.table.scan()["Items"][0]
         self.assertEqual((item["status"], item["checkerRegion"], item["type"]), ("CLOSED", "us-west-2", "DOWN"))
 
+    def test_alarm_type_from_name(self):
+        f = self.mod.get_type
+        self.assertEqual(f("p012-alarm-endpoint-down-use1"), "DOWN")
+        self.assertEqual(f("p012-alarm-high-latency-use1"), "SLOW")
+        self.assertEqual(f("p012-alarm-checker-errors-usw2"), "CHECKER_ERROR")
+
+    def test_duplicate_sns_message(self):
+        r1 = self.mod.lambda_handler(alarm_sns_event("ALARM"), None)[0]
+        r2 = self.mod.lambda_handler(alarm_sns_event("ALARM"), None)[0]
+        self.assertEqual((r1["action"], r2["action"]), ("opened", "duplicate"))
+        self.assertEqual(len(self.mod.table.scan()["Items"]), 1)
 
 @mock_aws
 class StatusPublisherTest(unittest.TestCase):
@@ -134,7 +138,6 @@ class StatusPublisherTest(unittest.TestCase):
         body = json.loads(boto3.client("s3").get_object(Bucket="p012-status-page-test", Key="status.json")["Body"].read())
         self.assertEqual(body["overall"], "partial_outage")
         self.assertEqual([r["state"] for r in body["endpoints"][0]["regions"]], ["up", "down"])
-
 
 if __name__ == "__main__":
     unittest.main()
