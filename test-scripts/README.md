@@ -1,7 +1,46 @@
-# Kịch bản kiểm thử (Tuần 4)
+# Hướng dẫn kiểm thử hệ thống (`test-scripts/`)
 
-Khi test nên deploy với `SCHEDULE_MINUTES=1` để Alarm phản ứng trong ~2–3 phút thay vì ~10–15 phút.
-Sau khi test xong, deploy lại với `SCHEDULE_MINUTES=5` hoặc chạy `infra/cleanup.sh`.
+Chạy các script từ thư mục gốc của repo trên **AWS CloudShell** (sau khi đã triển khai hệ thống bằng `infra/deploy.sh` và xác nhận email SNS).
+
+---
+
+## 1. Kiểm thử nhanh chuỗi Alarm → SNS → Incident Recorder → DynamoDB (`alarm-test.sh`)
+
+Script [`test-scripts/alarm-test.sh`](./alarm-test.sh) dùng `aws cloudwatch set-alarm-state` để kích hoạt thủ công 1 CloudWatch Alarm sang `ALARM`, chờ 30 giây, truy vấn bảng DynamoDB `p012-epmon-incident-history`, sau đó đưa Alarm về `OK`, chờ 30 giây và truy vấn lại. Cách này giúp kiểm chứng vòng đời sự cố `OPEN` → `CLOSED` và gửi email SNS chỉ trong ~1 phút mà không cần chờ nhiều chu kỳ EventBridge.
+
+### Cách chạy
+
+```bash
+# Chạy mặc định: test Alarm p012-alarm-endpoint-down-usw2 ở us-west-2
+bash test-scripts/alarm-test.sh
+
+# Hoặc chỉ định Region và tên Alarm bất kỳ:
+bash test-scripts/alarm-test.sh us-east-1 p012-alarm-endpoint-down-use1
+bash test-scripts/alarm-test.sh us-west-2 p012-alarm-high-latency-usw2
+```
+
+### Tham số
+
+| Tham số | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `$1` (`REGION`) | `us-west-2` | AWS Region chứa Alarm cần test (`us-east-1` hoặc `us-west-2`) |
+| `$2` (`ALARM`) | `p012-alarm-endpoint-down-usw2` | Tên CloudWatch Alarm cần chuyển trạng thái |
+
+### Kết quả mong đợi
+
+1. Sau bước `1. <ALARM> -> ALARM` (~30 giây):
+   - Hộp thư nhận email thông báo `ALARM` từ SNS `p012-epmon-alerts-topic`.
+   - Bảng DynamoDB `p012-epmon-incident-history` xuất hiện 1 dòng mới có `status = OPEN` (cột `durationSec` rỗng).
+2. Sau bước `2. <ALARM> -> OK` (~30 giây):
+   - Hộp thư nhận email thông báo `OK`.
+   - Bản ghi DynamoDB tương ứng chuyển thành `status = CLOSED` và tự động tính `durationSec` (~30–35 giây).
+
+---
+
+## 2. Kịch bản kiểm thử chịu lỗi End-to-End (Tuần 4)
+
+Khi test chịu lỗi thực tế qua website mục tiêu (`p012-epmon-target-site`), nên deploy với `SCHEDULE_MINUTES=1` để Alarm phản ứng trong ~2–3 phút thay vì ~10–15 phút.
+Sau khi test xong, deploy lại với `SCHEDULE_MINUTES=5`, tạm dừng lịch bằng `bash infra/schedule.sh off`, hoặc dọn dẹp bằng `bash infra/cleanup.sh`.
 
 | TC | Mục tiêu | Lệnh | Kết quả mong đợi | Minh chứng (`evidence/w4/`) |
 | :-- | :-- | :-- | :-- | :-- |
