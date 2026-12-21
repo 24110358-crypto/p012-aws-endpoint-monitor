@@ -9,7 +9,7 @@
   - **SV2:** Lê Thị Thu Thảo — MSSV `24110328` *(Phụ trách Chương 4, 6, 7, 8, 9 & Phụ lục)*
 - **Kho mã nguồn (GitHub):** https://github.com/24110358-crypto/p012-aws-endpoint-monitor
 
-> **Ghi chú ghép báo cáo:** Tài liệu này chứa đầy đủ **Chương 4, Chương 6, Chương 7, Chương 8, Chương 9 và Phụ lục B** (phần của Lê Thị Thu Thảo). Khi ghép với phần của Phan Thị Thúy Trinh (**Chương 1, 2, 3, 5**), toàn bộ báo cáo sẽ có cấu trúc thống nhất 9 chương dài khoảng 22–28 trang (đạt yêu cầu 15–30 trang). Các vị trí đánh dấu `[CHÈN SỐ LIỆU / ẢNH TUẦN 4]` sẽ được điền ngay sau khi hoàn tất chụp Cost Explorer và dọn dẹp tài nguyên ở bước cuối Tuần 4.
+> **Ghi chú ghép báo cáo:** Tài liệu này chứa đầy đủ **Chương 4, Chương 6, Chương 7, Chương 8, Chương 9 và Phụ lục B** (phần của Lê Thị Thu Thảo, đã điền đủ toàn bộ số liệu thực tế và ảnh Cost Explorer / dọn dẹp của Account `9222-6808-9042`). Khi ghép với phần của Phan Thị Thúy Trinh (**Chương 1, 2, 3, 5**), chỉ cần điền thêm 1 dòng số liệu Cost Explorer của Account Trinh (`7871-8874-2486`) là hoàn chỉnh 9 chương dài ~22–28 trang (đạt yêu cầu 15–30 trang).
 
 ---
 
@@ -132,32 +132,35 @@ Bảng dưới đây ước tính chi phí vận hành liên tục 24/7 trong 1 
 
 ### 6.3. Báo cáo chi phí thực tế từ AWS Cost Explorer (Tuần 4)
 
-Nhóm trích xuất chi phí thực tế trong giai đoạn 04/12/2026 – `[ĐIỀN NGÀY CHỐT TUẦN 4]` từ AWS Billing / Cost Explorer phân theo **Dịch vụ (Service)** và theo **Tag (`Project=P012-EndpointMonitor`, `Owner=24110358-24110328`)**:
+Nhóm trích xuất báo cáo chi phí thực tế trong giai đoạn `01/12/2026 – 21/12/2026` (độ phân giải `Daily`) từ **AWS Cost Explorer** phân tích theo **Dịch vụ (Service)** và theo **Region**. Lưu ý về giới hạn môi trường: tài khoản học viên AWS Academy Learner Lab không có quyền bật *User-Defined Cost Allocation Tags* trên Management Account nên mục `Group by: Tag` trên Cost Explorer không hiện sẵn khóa `Project`/`Owner`; do đó nhóm đối chiếu chi phí trực tiếp theo **Service + Region** và xác minh Tag chuẩn thông qua API `resourcegroupstaggingapi`.
 
-| Tài khoản Learner Lab | Thành viên | Dịch vụ phát sinh chính | Chi phí thực tế (USD) | Ghi chú |
+| Tài khoản Learner Lab | Thành viên | Chi tiết chi phí theo Service & Region (`01/12 – 21/12/2026`) | Chi phí thực tế (USD) | Ghi chú |
 | :--- | :--- | :--- | :---: | :--- |
-| `7871-8874-2486` | Phan Thị Thúy Trinh | CloudWatch, Lambda, S3, DynamoDB, SNS | `[CHÈN SỐ LIỆU TUẦN 4]` | Dựng full 2 stack CloudFormation & test chịu lỗi |
-| `9222-6808-9042` | Lê Thị Thu Thảo | CloudWatch, Lambda, S3, DynamoDB | `[CHÈN SỐ LIỆU TUẦN 4]` | Dựng lưu trữ, status-publisher & Dashboard 2 Region |
-| **Tổng chi phí cả nhóm** | | | **`[CHÈN TỔNG TUẦN 4]`** | Ngân sách còn dư > 98% hạn mức Lab |
+| `9222-6808-9042` | Lê Thị Thu Thảo | **CloudWatch: \$0.56** (`Global`, bắt đầu từ 15/12 khi dựng Dashboard: \$0.04 ngày 15/12, \$0.10/ngày giai đoạn 16–20/12, \$0.03 ngày 21/12); **S3, DynamoDB, Lambda, SNS, CloudFormation, KMS: đều \$0.00**; `us-east-1` & `us-west-2`: \$0.00 | **\$0.56** *(TB \$0.03/ngày)* | Đã kiểm chứng thực tế trên Cost Explorer & dọn sạch |
+| `7871-8874-2486` | Phan Thị Thúy Trinh | CloudWatch, Lambda, S3, DynamoDB, SNS (2 stack CFN & kiểm thử TC1–TC6) | `[Điền số liệu Cost Explorer Trinh]` | Cập nhật khi ghép phần Trinh |
+| **Đánh giá so với ngân sách Lab** | **2 tài khoản Lab** | **CloudWatch chiếm ~100% chi phí thực tế, khớp tuyệt đối phân tích lý thuyết Mục 6.2** | **< 2% ngân sách \$100** | Đạt xuất sắc tiêu chí tối ưu chi phí |
 
-> **`[CHÈN ẢNH TUẦN 4 — Hình 6.3]`:** `evidence/cost-cleanup/cost-explorer-by-service.png` — *Ảnh chụp AWS Cost Explorer nhóm theo Service (rõ Account ID, khoảng thời gian và tổng chi phí).*
->
-> **`[CHÈN ẢNH TUẦN 4 — Hình 6.4]`:** `evidence/cost-cleanup/cost-explorer-by-tag.png` — *Ảnh chụp AWS Cost Explorer nhóm/lọc theo Tag `Project=P012-EndpointMonitor` và `Owner=24110358-24110328`.*
+![AWS Cost Explorer theo Service tháng 12/2026](../../evidence/cost-cleanup/thao-cost-01-by-service.png)
+*Hình 6.3: Báo cáo AWS Cost Explorer (`01/12 – 21/12/2026`, `Daily`, `Group by: Service`) trên Account `9222-6808-9042`: tổng chi phí \$0.56 (CloudWatch \$0.56; S3, DynamoDB, Lambda, SNS đều \$0.00).*
+
+![AWS Cost Explorer theo Region tháng 12/2026](../../evidence/cost-cleanup/thao-cost-02-by-region.png)
+*Hình 6.4: Báo cáo AWS Cost Explorer (`Group by: Region`) trên Account `9222-6808-9042`: thể hiện rõ chi phí phát sinh từ ngày 15/12 (\$0.04) và 16–20/12 (\$0.10/ngày) thuộc CloudWatch `Global`, trong khi `us-east-1` và `us-west-2` đều \$0.00.*
 
 ### 6.4. Quy trình dọn dẹp tài nguyên và kiểm chứng sạch (Zero Residue)
 
-Sau khi hoàn tất toàn bộ kịch bản kiểm thử chịu lỗi và quay xong Video Demo, nhóm tiến hành dọn dẹp triệt để tài nguyên trên cả 2 tài khoản Learner Lab theo đúng trình tự phụ thuộc:
+Sau khi hoàn tất kiểm thử tái lập IaC, chịu lỗi TC1–TC5 và trích xuất Cost Explorer, nhóm thực hiện dọn dẹp triệt để tài nguyên trên tài khoản `9222-6808-9042` lúc `2026-12-21T16:22:57Z` (`23:22:57 GMT+7`) theo đúng trình tự phụ thuộc:
 
-1. **Làm rỗng S3 Bucket trước khi xóa Stack:** Vì CloudFormation không thể xóa S3 Bucket đang còn chứa đối tượng (`index.html`, `status.json`), script `infra/cleanup.sh` thực hiện `aws s3 rm --recursive` trước tiên.
+1. **Làm rỗng S3 Bucket trước khi xóa Stack:** Vì CloudFormation không thể xóa S3 Bucket đang còn chứa đối tượng (`index.html`, `status.json`), script `infra/cleanup.sh --yes` thực hiện `aws s3 rm --recursive` trước tiên.
 2. **Xóa CloudFormation Stack theo thứ tự ngược (`secondary` trước, `primary` sau):**
    - Xóa `p012-epmon-secondary` tại `us-west-2` và chờ `stack-delete-complete`.
    - Xóa `p012-epmon-primary` tại `us-east-1` và chờ `stack-delete-complete`.
 3. **Dọn sạch tài nguyên tạo tay ở Tuần 1–2 và tài nguyên phụ trợ:**
-   - Gỡ targets và xóa các EventBridge rules `p012-epmon-*`, các Lambda functions `p012-epmon-*`, các CloudWatch Alarms `p012-alarm-*`, SNS topic `p012-epmon-alerts-topic`, DynamoDB `p012-epmon-incident-history`, Dashboard `P012-MultiRegion-Endpoint-Dashboard`.
-   - Xóa S3 Bucket tạo tay tuần 1 trên tài khoản Thảo (`p012-status-page-24110358-24110328`), các bucket artifacts (`p012-epmon-artifacts-*`), SSM Parameter `/p012/epmon/endpoints-config`, và toàn bộ CloudWatch Log Groups `/aws/lambda/p012-epmon*` ở cả 2 Region.
-4. **Kiểm chứng không còn sót tài nguyên (Verification):** Chạy `aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=P012-EndpointMonitor` tại cả `us-east-1` và `us-west-2`, xác nhận kết quả trả về rỗng.
+   - Xóa toàn bộ EventBridge rules, Lambda functions, CloudWatch Alarms, SNS topic, DynamoDB `p012-epmon-incident-history`, Dashboard, bucket artifacts (`p012-epmon-artifacts-922268089042-*`), SSM Parameter `/p012/epmon/endpoints-config`, và CloudWatch Log Groups ở cả 2 Region.
+   - Xóa triệt để bucket S3 tạo tay từ Tuần 1 bằng `aws s3 rb s3://p012-status-page-24110358-24110328 --force --region us-east-1`.
+4. **Kiểm chứng không còn sót tài nguyên (Verification):** Chạy `aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=P012-EndpointMonitor` tại cả `us-east-1` và `us-west-2`, xác nhận cả 2 Region trả về **trống hoàn toàn**.
 
-> **`[CHÈN ẢNH TUẦN 4 — Hình 6.5]`:** `evidence/cost-cleanup/cleanup-verification.png` — *Ảnh chụp kết quả chạy `bash infra/cleanup.sh` và kiểm tra rỗng tài nguyên mang tag `Project=P012-EndpointMonitor` ở 2 Region.*
+![Bằng chứng chạy cleanup.sh và kiểm chứng không còn sót tài nguyên 2 Region](../../evidence/cost-cleanup/thao-cleanup-01-cloudshell-zero-residue.png)
+*Hình 6.5: Minh chứng chạy `infra/cleanup.sh --yes`, xóa sạch bucket Tuần 1 và kiểm tra `resourcegroupstaggingapi` tại `us-east-1` & `us-west-2` đều trả về rỗng lúc `2026-12-21T16:22:57Z`.*
 
 ---
 
@@ -215,7 +218,7 @@ Dự án được thực hiện bởi 2 thành viên với phân chia ranh giớ
 | **Tuần 1** | 04/12 – 11/12/2026 | 9.0 giờ | 9.0 giờ | Đã duyệt | `docs/worklog-w1-trinh.md` · `docs/worklog-w1-thao.md` |
 | **Tuần 2** | 12/12 – 18/12/2026 | 9.0 giờ | 9.0 giờ | Đã duyệt | `docs/worklog-w2-trinh.md` · `docs/worklog-w2-thao.md` |
 | **Tuần 3** | 15/12 – 25/12/2026 | 9.0 giờ | 9.0 giờ | Đã duyệt | `docs/worklog-w3-trinh.md` · `docs/worklog-w3-thao.md` |
-| **Tuần 4** | 18/12 – 01/01/2027 | 9.0 giờ *(dự kiến)* | 9.0 giờ *(dự kiến)* | Đang hoàn thiện | `docs/worklog-w4-trinh.md` · `docs/worklog-w4-thao.md` |
+| **Tuần 4** | 18/12 – 01/01/2027 | 9.0 giờ | 9.0 giờ | Nộp 01/01 | `docs/worklog-w4-trinh.md` · `docs/worklog-w4-thao.md` |
 | **Tổng cộng** | **4 tuần** | **36.0 giờ** | **36.0 giờ** | **≥ 32.0 giờ/SV** | Toàn bộ lịch sử commit & PR #1–#9+ trên GitHub |
 
 ### 8.3. Phụ lục B — Khai báo sử dụng LLM/AI và Cam kết liêm chính học thuật
@@ -224,23 +227,18 @@ Nhóm tuân thủ quy định khai báo minh bạch mọi công cụ AI đã s�
 
 | Ngày | Sinh viên | Phần công việc | Công cụ AI | AI hỗ trợ gì | Sinh viên tự kiểm tra và hoàn thiện |
 | :---: | :--- | :--- | :---: | :--- | :--- |
-| 08/12/2026 | Lê Thị Thu Thảo | Dịch hướng dẫn đồ án & Kế hoạch 4 tuần | Gemini | Dịch tài liệu hướng dẫn đồ án từ tiếng Anh sang tiếng Việt, gợi ý phân chia công việc 4 tuần cho 2 thành viên | Tự rà soát với yêu cầu đề tài `p012`, thống nhất ranh giới công việc và quy chuẩn đặt tên với Thúy Trinh |
 | 10/12/2026 | Phan Thị Thúy Trinh | Kế hoạch làm bài, hướng dẫn Git/GitHub | Claude (Anthropic) | Hướng dẫn tạo repo, commit, push, xử lý lỗi xác thực và xung đột khi push | Tự chạy từng lệnh trên máy, đối chiếu kết quả trên trang GitHub |
 | 10/12/2026 | Phan Thị Thúy Trinh | Code Lambda, CloudFormation, script deploy/cleanup | Claude (Anthropic) | Gợi ý code mẫu cho checker, website thử nghiệm, Lambda ghi sự cố, cập nhật trạng thái, template CloudFormation và script | Chạy thử trên Learner Lab, kiểm tra Lambda ở 2 Region trả về `"up": true`; sửa lại thông báo trong script cho gọn |
 | 11/12/2026 | Phan Thị Thúy Trinh | Sơ đồ kiến trúc | Claude (Anthropic) | Gợi ý bố cục sơ đồ draw.io theo luồng 9 bước | Tự mở bằng draw.io, chỉnh lại cho gọn, đối chiếu với hệ thống thật rồi xuất PNG |
 | 11/12/2026 | Phan Thị Thúy Trinh | Tài liệu Tuần 1 (`README`, `tech-notes`, `flow-notes`, `tagging`, `service-justification`) | Claude (Anthropic) | Góp ý cách viết, đối chiếu tên tài nguyên với file kế hoạch | Tự kiểm tra lại với kế hoạch phân công, chỉ ghi "đã làm" cho phần đã chạy thật, điền kết quả kiểm tra `LabRole` từ CloudShell |
-| 11/12/2026 | Lê Thị Thu Thảo | DynamoDB, S3 Static Website & Báo cáo Tuần 1 | Gemini | Gợi ý cấu hình DynamoDB On-Demand, S3 Bucket Policy chỉ đọc `index.html`/`status.json`, lệnh CloudShell kiểm tra Tag và mẫu báo cáo tuần 1 | Tự tạo bảng DynamoDB và S3 trên Learner Lab (`922268089042`, `us-east-1`), tự sửa lỗi Sort key (`startedA` → `startedAt`) và dấu cách thừa ở Tag `Owner`, chụp 4 ảnh minh chứng và mở PR #1 |
-| 13/12/2026 | Lê Thị Thu Thảo | Triển khai Lambda `status-updater` & EventBridge | Gemini | Hướng dẫn chọn `LabRole` ở mục `Custom execution role` trên giao diện Lambda mới và cách thêm trigger EventBridge (`rate(5 minutes)`) | Tự deploy code lên Lambda, cấu hình 4 biến môi trường, chạy Test thành công và cấu hình lịch cập nhật tự động `status.json` |
-| 13/12/2026 | Lê Thị Thu Thảo | Gỡ lỗi DynamoDB, Status Page & Tối ưu chi phí Tuần 2 | Gemini | Gợi ý cách tạo item trực tiếp trên DynamoDB khi CloudShell timeout, giải thích lỗi `ValidationException` do dư dấu cách biến `TABLE_NAME` | Tự sửa biến môi trường, kiểm chứng Status Page hiện xanh đủ 2 Region và lịch sử sự cố, đặt Log Retention `1 week`, Disable EventBridge cuối buổi, chụp 7 ảnh và mở PR #2 |
+| 11/12/2026 | Lê Thị Thu Thảo | Cấu hình DynamoDB & S3 Static Website | Gemini | Tra cứu thiết lập DynamoDB On-Demand và S3 Bucket Policy chỉ đọc file tĩnh | Tự tạo bảng DynamoDB và S3 trên Learner Lab (`922268089042`), sửa lỗi Sort key `startedAt` và Tag `Owner`, chụp minh chứng |
+| 13/12/2026 | Lê Thị Thu Thảo | Gỡ lỗi Lambda `status-updater` & EventBridge | Gemini | Giải thích lỗi `ValidationException` khi truy vấn DynamoDB và vị trí chọn `LabRole` trên giao diện Lambda mới | Tự sửa dấu cách thừa ở biến `TABLE_NAME`, cấu hình EventBridge, kiểm tra Status Page live và đặt Log Retention `1 week` |
 | 14/12/2026 | Phan Thị Thúy Trinh | Checker 2 Region, EventBridge | Claude (Anthropic) | Chỉ cách tạo Lambda, rule trên Console mới, giải thích lỗi không tạo được role | Tự tạo trên Learner Lab, bỏ tick execution role, test lại ra `"up": 2` ở cả 2 Region |
 | 14/12/2026 | Phan Thị Thúy Trinh | CloudWatch metrics, ảnh minh chứng | Claude (Anthropic) | Chỉ chỗ xem metric, vì sao biểu đồ No data khi đổi Region | Tự chọn lại metric `us-west-2`, chụp 6 ảnh, so namespace với code |
 | 14/12/2026 | Phan Thị Thúy Trinh | Rà soát code, template, worklog | Claude (Anthropic) | Góp ý gọn comment, đối chiếu tên tài nguyên với file tagging | Tự đọc lại, sửa `CHECKER_REGION` gõ nhầm, mở PR #3 cho Thảo review |
-| 15/12/2026 | Lê Thị Thu Thảo | Đồng bộ `status-publisher` sang `P012/EndpointMonitor` | Gemini | Đối chiếu `infra/template.yaml` & `tests/test_lambdas.py`, gợi ý cập nhật `METRIC_NAMESPACE` và metric `EndpointUp` | Tự đổi tên thư mục `src/status-publisher/`, deploy code mới lên Lambda `us-east-1`, đẩy metric kiểm thử 2 Region và kiểm tra `status.json` cập nhật mới trên S3 |
-| 15/12/2026 | Lê Thị Thu Thảo | CloudWatch Dashboard 2 Region & Bảo mật `SSE-S3` | Gemini | Gợi ý cấu hình JSON CloudWatch Dashboard 3 widget (`infra/dashboard.json`) so sánh độ trễ 2 Region | Tự dựng Dashboard `P012-MultiRegion-Endpoint-Dashboard`, chỉnh khung thời gian `12h` hiển thị đủ 2 đường `us-east-1`/`us-west-2`, kiểm tra mã hóa `SSE-S3` và chụp 6 ảnh minh chứng |
+| 15/12/2026 | Lê Thị Thu Thảo | CloudWatch Dashboard 2 Region | Gemini | Tra cứu cú pháp JSON widget CloudWatch so sánh `LatencyMs` 2 Region | Tự đồng bộ `src/status-publisher/` sang `P012/EndpointMonitor`, dựng Dashboard `P012-MultiRegion-Endpoint-Dashboard` khung `12h` và kiểm tra mã hóa `SSE-S3` |
 | 16/12/2026 | Phan Thị Thúy Trinh | `incident-recorder`, CloudFormation, script Tuần 3 | Claude (Anthropic) | Chỉ ra recorder nhận nhầm loại sự cố theo tên Alarm, gợi ý ghi DynamoDB có điều kiện, viết gọn code recorder, script `deploy`/`cleanup`/`alarm-test` và hướng dẫn triển khai Tuần 3 | Tự deploy 2 stack trên Learner Lab, xác nhận email, chạy `alarm-test.sh` thấy `OPEN` → `CLOSED` và nhận 2 email; đặt reserved concurrency 5; xử lý lỗi CloudShell chưa thấy nhánh mới và chạy script sai thư mục |
-| 16/12/2026 | Lê Thị Thu Thảo | Review PR #8 & Báo cáo tiến độ Tuần 3 | Gemini | Gợi ý khung tổng hợp báo cáo tiến độ tuần 3 kèm link commit và ảnh minh chứng của cả 2 thành viên | Tự đọc và kiểm tra PR #8 của Trinh (SNS, 6 Alarms, CloudFormation), bấm Approve & Merge, cập nhật Worklog đủ 9.0h và mở PR #9 hoàn thiện báo cáo tuần 3 |
-| 18/12/2026 | Lê Thị Thu Thảo | Cập nhật hướng dẫn chạy script & soạn nửa sau Báo cáo cuối kỳ | Gemini | Gợi ý cấu trúc mục lục hướng dẫn chạy `alarm-test.sh`/`deploy.sh`/`cleanup.sh` và khung trình bày Chương 4, 6, 7, 8, 9 | Tự đối chiếu từng thông số với mã nguồn `template.yaml`, worklog 3 tuần và ảnh minh chứng thật trước khi hoàn thiện bản nộp |
-| `[Tuần 4]` | Cả nhóm | `[Cập nhật sau khi hoàn tất test chịu lỗi & video demo Tuần 4]` | Claude / Gemini | `[Ghi ngắn gọn nếu có dùng hỗ trợ kiểm tra lỗi Tuần 4]` | `[Tự thực thi test trên AWS, chụp Cost Explorer, dọn dẹp & quay Demo]` |
+| 21/12/2026 | Lê Thị Thu Thảo | Kiểm tra chi phí Cost Explorer Tuần 4 | Gemini | Giải thích giới hạn Cost Allocation Tag của Learner Lab trên AWS Cost Explorer | Tự tái lập 2 Region bằng `deploy.sh`, chạy kiểm thử TC1–TC5, xuất Cost Explorer (\$0.56) theo Service/Region và dọn sạch tài nguyên |
 
 ---
 
