@@ -14,4 +14,12 @@ Account: `922268089042` · Giai đoạn đo: `01/12/2026 – 21/12/2026` · Ngà
 
 ## Phan Thị Thúy Trinh (`24110358`)
 
-*(Sẽ bổ sung sau khi Trinh trích xuất Cost Explorer & dọn dẹp Account `787188742486`)*
+Account: `787188742486` · Giai đoạn đo: `01/12/2026 – 22/12/2026` · Dọn dẹp lần cuối: thực hiện sau khi quay Video Demo
+
+| File | Nội dung kiểm chứng |
+| :--- | :--- |
+| `trinh-cost-01-by-service.png` | Cost Explorer, `Daily`, `Group by: Service`, `Charge type` loại trừ `Credit`: tổng **`$1.43`**, toàn bộ là CloudWatch, các dịch vụ khác đều `$0.00`. Đây là chi phí trước khi trừ credit của Learner Lab, nếu tính cả credit thì tổng gần bằng `$0.00` |
+| `trinh-cost-02-by-region.png` | Cost Explorer, `Daily`, `Group by: Region`, loại trừ `Credit`: `Global` `$1.18` (khoảng `$0.10`/ngày từ 11/12), `us-west-2` `$0.13`, `us-east-1` `$0.13`, tổng `$1.43` (số từng dòng đã làm tròn) |
+| `trinh-cost-03-by-usage-type.png` | Cost Explorer, `Daily`, `Group by: Usage type`, loại trừ `Credit`: `DashboardsUsageHour-Basic` `$1.18` (khoảng 83%), `AlarmMonitorUsage` 2 Region `$0.24`, `MetricMonitorUsage` 2 Region `$0.02`, các dòng khác `$0.00` |
+
+**Nhận xét:** Dashboard và Alarm tính phí theo thời gian tồn tại, khoảng `$0.12`/ngày, không phụ thuộc lịch chạy. Vì vậy `schedule.sh off` không dừng được phần này, phải xóa bằng `cleanup.sh`.
