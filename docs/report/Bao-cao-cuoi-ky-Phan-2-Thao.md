@@ -162,7 +162,10 @@ Sau khi hoàn tất kiểm thử tái lập IaC, chịu lỗi TC1–TC5 và trí
    - Xóa triệt để bucket S3 tạo tay từ Tuần 1 bằng `aws s3 rb s3://p012-status-page-24110358-24110328 --force --region us-east-1`.
 4. **Kiểm chứng không còn sót tài nguyên (Verification):** Chạy `aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=P012-EndpointMonitor` tại cả `us-east-1` và `us-west-2`, xác nhận cả 2 Region trả về **trống hoàn toàn**.
 
-Riêng tài khoản `7871-8874-2486` của Phan Thị Thúy Trinh được giữ lại để quay Video Demo trực tiếp và sẽ dọn sạch ngay sau buổi quay (`[Bổ sung: ngày giờ dọn dẹp và ảnh trinh-cleanup-01-zero-residue.png]`).
+Riêng tài khoản `7871-8874-2486` của Phan Thị Thúy Trinh được giữ lại để quay Video Demo ngày 28/12/2026 và đã dọn sạch lúc 30/12/2026 10:15:11 UTC.
+
+![Dọn dẹp tài khoản Trinh](../../evidence/cost-cleanup/trinh-cleanup-01-zero-residue.png)
+*Hình 6.8: Dọn dẹp Account `7871-8874-2486`, tìm theo tag ở 2 Region đều rỗng.*
 
 ![Bằng chứng chạy cleanup.sh và kiểm chứng không còn sót tài nguyên 2 Region](../../evidence/cost-cleanup/thao-cleanup-01-cloudshell-zero-residue.png)
 *Hình 6.7: Minh chứng chạy `infra/cleanup.sh --yes`, xóa sạch bucket Tuần 1 và kiểm tra `resourcegroupstaggingapi` tại `us-east-1` & `us-west-2` đều trả về rỗng lúc `2026-12-21T16:22:57Z`.*
@@ -213,18 +216,18 @@ Dự án được thực hiện bởi 2 thành viên với phân chia ranh giớ
 
 | Thành viên | MSSV | Tài khoản GitHub / AWS Lab | Vai trò & Hạng mục phụ trách chính | Tổng giờ (4 tuần) | Tỷ lệ đóng góp |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| **Phan Thị Thúy Trinh** | `24110358` | `24110358-crypto` / Account `7871-8874-2486` | Khởi tạo repo, sơ đồ kiến trúc, SSM 2 Region, Lambda `target-site` & `checker` 2 Region, EventBridge, CloudWatch Metrics & 6 Alarms, SNS, Lambda `incident-recorder`, CloudFormation `infra/template.yaml`, `deploy.sh`/`cleanup.sh`/`schedule.sh`, test chịu lỗi TC1–TC6, Chương 1–3 & 5 | `[Bổ sung khi xong Tuần 4]` | **50%** |
+| **Phan Thị Thúy Trinh** | `24110358` | `24110358-crypto` / Account `7871-8874-2486` | Khởi tạo repo, sơ đồ kiến trúc, SSM 2 Region, Lambda `target-site` & `checker` 2 Region, EventBridge, CloudWatch Metrics & 6 Alarms, SNS, Lambda `incident-recorder`, CloudFormation `infra/template.yaml`, `deploy.sh`/`cleanup.sh`/`schedule.sh`, test chịu lỗi TC1–TC6, Chương 1–3 & 5 | 36.0 giờ | **50%** |
 | **Lê Thị Thu Thảo** *(Trưởng nhóm cổng HCMUTE)* | `24110328` | `Thuthao24` / Account `9222-6808-9042` | Nghiên cứu & dựng DynamoDB On-Demand, S3 Static Website (`SSE-S3`, Bucket Policy), Lambda `status-publisher`, EventBridge updater, đồng bộ namespace `P012/EndpointMonitor`, CloudWatch Dashboard 2 Region (`infra/dashboard.json`), rà soát bảo mật Storage/Web, kiểm thử TC1–TC5, báo cáo Cost Explorer, tổng hợp Báo cáo tuần 1–4, Chương 4 & 6–9 | **36.0 giờ** *(9.0h × 4 tuần)* | **50%** |
 
-### 8.2. Tổng hợp Worklog 4 tuần (đạt chuẩn ≥ 8.0 giờ/tuần/sinh viên)
+### 8.2. Tổng hợp Worklog 4 tuần (yêu cầu ≥ 8.0 giờ/tuần/sinh viên)
 
 | Tuần | Mốc thời gian | Phan Thị Thúy Trinh (`24110358`) | Lê Thị Thu Thảo (`24110328`) | Liên kết Worklog trên GitHub |
 | :---: | :---: | :---: | :---: | :--- |
 | **Tuần 1** | 04/12 – 11/12/2026 | 9.0 giờ | 9.0 giờ | `docs/worklog-w1-trinh.md` · `docs/worklog-w1-thao.md` |
 | **Tuần 2** | 12/12 – 18/12/2026 | 9.0 giờ | 9.0 giờ | `docs/worklog-w2-trinh.md` · `docs/worklog-w2-thao.md` |
 | **Tuần 3** | 15/12 – 25/12/2026 | 9.0 giờ | 9.0 giờ | `docs/worklog-w3-trinh.md` · `docs/worklog-w3-thao.md` |
-| **Tuần 4** | 18/12 – 01/01/2027 | `[Bổ sung]` | 9.0 giờ | `docs/worklog-w4-trinh.md` · `docs/worklog-w4-thao.md` |
-| **Tổng cộng** | **4 tuần** | **`[Bổ sung]`** | **36.0 giờ** | Toàn bộ lịch sử commit & PR #1–#12 trên GitHub |
+| **Tuần 4** | 18/12 – 01/01/2027 | 9.0 giờ | 9.0 giờ | `docs/worklog-w4-trinh.md` · `docs/worklog-w4-thao.md` |
+| **Tổng cộng** | **4 tuần** | **36.0 giờ** | **36.0 giờ** | Toàn bộ lịch sử commit & PR #1–#13 trên GitHub |
 
 ### 8.3. Phụ lục B — Khai báo sử dụng LLM/AI và Cam kết liêm chính học thuật
 
@@ -245,7 +248,8 @@ Nhóm tuân thủ quy định khai báo minh bạch mọi công cụ AI đã s�
 | 16/12/2026 | Phan Thị Thúy Trinh | `incident-recorder`, CloudFormation, script Tuần 3 | Claude (Anthropic) | Chỉ ra recorder nhận nhầm loại sự cố theo tên Alarm, gợi ý ghi DynamoDB có điều kiện, viết gọn code recorder, script `deploy`/`cleanup`/`alarm-test` và hướng dẫn triển khai Tuần 3 | Tự deploy 2 stack trên Learner Lab, xác nhận email, chạy `alarm-test.sh` thấy `OPEN` → `CLOSED` và nhận 2 email; đặt reserved concurrency 5; xử lý lỗi CloudShell chưa thấy nhánh mới và chạy script sai thư mục |
 | 21/12/2026 | Lê Thị Thu Thảo | Kiểm tra chi phí Cost Explorer Tuần 4 | Gemini | Giải thích giới hạn Cost Allocation Tag của Learner Lab trên AWS Cost Explorer | Tự tái lập 2 Region bằng `deploy.sh`, chạy kiểm thử TC1–TC5, xuất Cost Explorer (\$0.56) theo Service/Region và dọn sạch tài nguyên |
 | 23/12/2026 | Phan Thị Thúy Trinh | Kiểm thử, demo, tài liệu Tuần 4 | Claude (Anthropic) | Hướng dẫn dựng lại và chạy TC1 đến TC6, phân tích số liệu Cost Explorer, chỉnh kịch bản demo, soạn nháp worklog, README minh chứng, báo cáo tuần và Chương 1, 2, 3, 5 | Tự chạy `cleanup.sh`, `deploy.sh`, TC1 đến TC6, chụp 14 ảnh, lọc Cost Explorer, commit và push (PR #12) |
-| 24/12/2026 | Phan Thị Thúy Trinh | Ghép báo cáo cuối kỳ | Claude (Anthropic) | Ghép 2 phần, biên tập lại lời văn các chương, sửa Chương 6 theo số liệu Cost Explorer, trình bày file Word | `[Bổ sung sau khi đọc và sửa báo cáo]` |
+| 24/12/2026 | Phan Thị Thúy Trinh | Ghép báo cáo cuối kỳ | Claude (Anthropic) | Ghép 2 phần, biên tập lại lời văn các chương, sửa Chương 6 theo số liệu Cost Explorer, trình bày file Word | Xem file Word đã ghép, yêu cầu đổi kiểu trình bày các bảng |
+| 26/12/2026 | Phan Thị Thúy Trinh | Kịch bản demo, tài liệu Tuần 4 | Claude (Anthropic) | Sửa kịch bản demo cho account `787188742486`, đối chiếu PR #13 với số liệu Cost Explorer, tách Chương 1, 2, 3, 5 từ file Word sang Markdown, cập nhật worklog và báo cáo tuần; đến 30/12 điền số liệu cuối và đổi kiểu bảng trong file Word | Chốt lời thoại ở một số cảnh, dùng kịch bản để quay video demo ngày 28/12 |
 
 ---
 
