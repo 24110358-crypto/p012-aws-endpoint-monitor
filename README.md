@@ -109,4 +109,4 @@ Script tự động làm rỗng S3 Status Page, xóa 2 stack CloudFormation (`se
 - [x] Tuần 1: Nghiên cứu dịch vụ, vẽ sơ đồ v1, tạo repo, kiểm tra LabRole, tạo SSM ở 2 Region
 - [x] Tuần 2: Lambda checker, EventBridge, DynamoDB, Status Page
 - [x] Tuần 3: Alarm, SNS, Dashboard, CloudFormation
-- [ ] Tuần 4: Kiểm thử, chi phí, dọn dẹp, báo cáo
+- [x] Tuần 4: Kiểm thử, chi phí, dọn dẹp, báo cáo
